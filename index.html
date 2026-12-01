@@ -997,8 +997,13 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
     <button class="fbtn" onclick="pvFiltro('bad',this)">🔴 FUERA DE USO</button>
     <input id="pv-buscar" placeholder="Buscar patente, modelo, área o persona…" oninput="renderPartPage()">
   </div>
-  <div class="pv-grid" id="pv-lista"></div>
-  <div style="font-size:10px;color:var(--txt3);margin:-10px 0 24px">Fuente: hoja <b style="color:var(--cyan)">VEHICULOS PARTICULARES</b> del Sheet. Los trabajos se toman de MANTENIMIENTO CAMIONES, cruzando por patente o nombre de la unidad.</div>
+  <div class="tbl-wrap" style="overflow-x:auto;margin-bottom:24px">
+    <table style="min-width:980px;">
+      <thead><tr><th>UNIDAD</th><th>MODELO</th><th>ÁREA / ASIGNADO</th><th>ESTADO</th><th>KM / PRÓX. SERVICE</th><th>VENCE VTV</th><th>VENCE SEGURO</th><th>OBSERVACIONES</th></tr></thead>
+      <tbody id="pv-lista"></tbody>
+    </table>
+  </div>
+  <div style="font-size:10px;color:var(--txt3);margin:-14px 0 24px">Fuente: hoja <b style="color:var(--cyan)">VEHICULOS PARTICULARES</b> del Sheet. Los trabajos se toman de MANTENIMIENTO CAMIONES, cruzando por patente o nombre de la unidad.</div>
 </div>
 
 <!-- ══════════════════════════ FLOTA INDUSTRIAL (TARJETAS) ══════════════════════════ -->
@@ -4365,7 +4370,7 @@ function renderPartPage(){
   if(!K) return;
   if(!P){
     K.innerHTML=''; A.innerHTML='';
-    L.innerHTML='<div class="agro-empty" style="grid-column:1/-1">No se encontró la hoja <b>VEHICULOS PARTICULARES</b> en el Sheet, o le falta la columna PATENTE.</div>';
+    L.innerHTML='<tr><td colspan="8" class="no-data">No se encontró la hoja VEHICULOS PARTICULARES en el Sheet, o le falta la columna PATENTE.</td></tr>';
     return;
   }
   const n=st=>P.filter(v=>v.st===st).length, av=pvAvisos();
@@ -4384,29 +4389,31 @@ function renderPartPage(){
   const lista=P.filter(v=>pvFiltroAct==='todos'||v.st===pvFiltroAct)
     .filter(v=>!q||_pvNorm([v.unidad,v.modelo,v.pat,v.area,v.asig].join(' ')).includes(q))
     .sort((a,b)=>ordEst[a.st]-ordEst[b.st]);
-  const estLbl={ok:['DISPONIBLE','var(--green)'],alert:['EN ALERTA','var(--amber)'],bad:['FUERA DE USO','var(--red)'],'':['SIN ESTADO','var(--txt3)']};
-  const fdoc=d=>{ const dd=_pvDias(d); if(dd===null) return {v:'—',s:'<span style="color:var(--txt3)">sin dato</span>'};
+  const estLbl={ok:['DISPONIBLE','p-g'],alert:['ALERTA','p-a'],bad:['FUERA DE USO','p-r'],'':['SIN ESTADO','p-n']};
+  const sub=(t,c)=>`<div style="font-size:10px;margin-top:2px;color:${c||'var(--txt3)'}">${t}</div>`;
+  const fdoc=d=>{ const dd=_pvDias(d); if(dd===null) return '<span class="obs-none">—</span>';
     const c=dd<0?'var(--red)':dd<=PV_DIAS_AVISO?'var(--amber)':'var(--green)';
-    return {v:d.toLocaleDateString('es-AR'),s:`<span style="color:${c}">${dd<0?'vencido':dd===0?'vence hoy':'faltan '+dd+' d'}</span>`}; };
+    return `<div class="umodel" style="color:var(--txt1)">${d.toLocaleDateString('es-AR')}</div>`+sub(dd<0?'vencido':dd===0?'vence hoy':'faltan '+dd+' d',c); };
   L.innerHTML=lista.length?lista.map(v=>{
     const [el,ec]=estLbl[v.st], tr=pvTrabajos(v);
     const ult=tr.map(t=>({t,d:_pvFecha(t.ini)})).filter(x=>x.d).sort((a,b)=>b.d-a.d)[0];
-    const kmTxt=v.km!==null?v.km.toLocaleString('es-AR'):'—';
-    const kmSub=v.fechaKm?`<span style="color:var(--txt3)">al ${v.fechaKm.toLocaleDateString('es-AR')}</span>`:'';
-    let sv={v:'—',s:'<span style="color:var(--txt3)">sin dato</span>'};
-    if(v.prox!==null){ const f=v.km!==null?v.prox-v.km:null;
-      sv={v:v.prox.toLocaleString('es-AR'),s:f===null?'':`<span style="color:${f<=0?'var(--red)':f<=PV_KM_AVISO?'var(--amber)':'var(--green)'}">${f<=0?'vencido':'faltan '+f.toLocaleString('es-AR')+' km'}</span>`}; }
-    const vt=fdoc(v.vtv), sg=fdoc(v.seg);
-    const dato=(l,o)=>`<div class="pv-dato"><div class="dl">${l}</div><div class="dv">${o.v}</div><div class="ds">${o.s||''}</div></div>`;
-    return `<div class="pv-card ${v.st}">
-      <div class="pv-head"><div><div class="pv-name">${_esc(_pvNombre(v)||v.pat)}</div><span class="pv-pat">${v.pat}</span></div>
-        <span class="pv-est" style="color:${ec};border-color:${ec}">${el}</span></div>
-      <div class="pv-meta">${v.area?'<b>'+_esc(v.area)+'</b>':'<span>sin área</span>'} · ${v.asig?'Asignado a <b>'+_esc(v.asig)+'</b>':'sin asignar'}</div>
-      <div class="pv-datos">${dato('Km actual',{v:kmTxt,s:kmSub})}${dato('Próx. service',sv)}${dato('Vence VTV',vt)}${dato('Vence seguro',sg)}</div>
-      ${v.obs?`<div class="pv-obs">${_esc(v.obs)}</div>`:''}
-      <div class="pv-foot">${tr.length?`🔧 ${tr.length} ${tr.length===1?'trabajo cargado':'trabajos cargados'}${ult?` · último ${ult.d.toLocaleDateString('es-AR')}: ${_esc(ult.t.falla||ult.t.desc||'')}`:''}`:'🔧 Sin trabajos cargados en el formulario'}</div>
-    </div>`;
-  }).join(''):'<div class="agro-empty" style="grid-column:1/-1">No hay vehículos con ese filtro.</div>';
+    let km='<span class="obs-none">—</span>';
+    if(v.km!==null||v.prox!==null){
+      km=`<div class="umodel" style="color:var(--txt1)">${v.km!==null?v.km.toLocaleString('es-AR')+' km':'— km'}</div>`;
+      if(v.fechaKm) km+=sub('al '+v.fechaKm.toLocaleDateString('es-AR'));
+      if(v.prox!==null){ const f=v.km!==null?v.prox-v.km:null;
+        km+=sub('service: '+v.prox.toLocaleString('es-AR')+(f===null?'':f<=0?' · vencido':' · faltan '+f.toLocaleString('es-AR')), f===null?null:f<=0?'var(--red)':f<=PV_KM_AVISO?'var(--amber)':'var(--green)'); }
+    }
+    const nombre=v.unidad||v.modelo||v.pat;
+    const trab=tr.length?`<div style="font-size:10px;color:var(--txt3);margin-top:4px">🔧 ${tr.length} ${tr.length===1?'trabajo':'trabajos'}${ult?` · último ${ult.d.toLocaleDateString('es-AR')}: ${_esc(ult.t.falla||ult.t.desc||'')}`:''}</div>`:'';
+    return `<tr>
+      <td><div class="uname">${_esc(nombre)}</div>${sub(v.pat)}</td>
+      <td><div class="umodel">${_esc(v.modelo)||'—'}</div></td>
+      <td>${v.area?`<span class="stag">${_esc(v.area)}</span>`:'<span class="obs-none">—</span>'}${v.asig?sub(_esc(v.asig),'var(--txt2)'):''}</td>
+      <td><span class="pill ${ec}">${el}</span></td>
+      <td>${km}</td><td>${fdoc(v.vtv)}</td><td>${fdoc(v.seg)}</td>
+      <td class="obs">${v.obs?_esc(v.obs).replace(/\n/g,'<br>'):'<span class="obs-none">Sin observaciones</span>'}${trab}</td></tr>`;
+  }).join(''):'<tr><td colspan="8" class="no-data">No hay vehículos con ese filtro.</td></tr>';
 }
 
 function renderHomeCards(){
