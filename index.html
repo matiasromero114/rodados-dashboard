@@ -190,15 +190,42 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 .nav-card-icon{font-size:44px;margin-bottom:16px;display:block;}
 .nav-card-title{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--txt1);margin-bottom:8px;}
 .nav-card-sub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--txt3);letter-spacing:1px;text-transform:uppercase;}
-.flota-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px;margin:10px 0 24px;}
-.flota-card{padding:64px 28px;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
-.flota-card .nav-card-icon{font-size:72px;margin-bottom:20px;}
-.flota-card .nav-card-title{font-size:26px;letter-spacing:4px;}
+.flota-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:10px 0 24px;}
+.flota-card{padding:48px 20px;min-height:290px;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.flota-card .nav-card-icon{font-size:64px;margin-bottom:18px;}
+.flota-card .nav-card-title{font-size:22px;letter-spacing:3px;line-height:1.15;}
 .flota-card .nav-card-sub{font-size:10px;margin-top:6px;}
 .flota-card.agro::before{background:linear-gradient(90deg,var(--green),#9be15d);}
 .flota-card.agro:hover{border-color:var(--green);box-shadow:0 10px 28px rgba(0,230,118,0.15);}
 .flota-tag{display:inline-block;margin-top:14px;padding:4px 10px;border-radius:12px;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;border:1px solid var(--border);color:var(--txt2);}
 .flota-card.agro .flota-tag{border-color:rgba(0,230,118,0.4);color:var(--green);}
+.flota-card.part::before{background:linear-gradient(90deg,var(--purple),#e1a5ff);}
+.flota-card.part:hover{border-color:var(--purple);box-shadow:0 10px 28px rgba(179,136,255,0.15);}
+/* vehículos de uso particular */
+.pv-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px;}
+.pv-kpi{background:var(--bg2);border:1px solid var(--border);border-top:3px solid var(--txt3);border-radius:8px;padding:14px;text-align:center;}
+.pv-kpi .v{font-family:'Rajdhani',sans-serif;font-size:34px;font-weight:700;line-height:1;}
+.pv-kpi .l{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;margin-top:6px;}
+.pv-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+.pv-bar input{flex:1;min-width:180px;background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--txt1);padding:6px 10px;font-size:12px;}
+.pv-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:24px;}
+.pv-card{background:var(--bg2);border:1px solid var(--border);border-left:4px solid var(--txt3);border-radius:8px;padding:14px 16px;}
+.pv-card.ok{border-left-color:var(--green);} .pv-card.alert{border-left-color:var(--amber);} .pv-card.bad{border-left-color:var(--red);}
+.pv-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;}
+.pv-name{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;color:var(--txt1);line-height:1.2;}
+.pv-pat{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;padding:2px 7px;border:1px solid var(--border);border-radius:3px;color:var(--txt2);margin-top:4px;background:var(--bg3);}
+.pv-est{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;padding:3px 8px;border-radius:10px;white-space:nowrap;border:1px solid;}
+.pv-meta{font-size:11px;color:var(--txt3);margin-top:8px;}
+.pv-meta b{color:var(--txt2);font-weight:600;}
+.pv-datos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;}
+.pv-dato{background:var(--bg3);border-radius:5px;padding:7px 8px;}
+.pv-dato .dl{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1px;color:var(--txt3);text-transform:uppercase;}
+.pv-dato .dv{font-size:12px;color:var(--txt1);margin-top:3px;font-weight:600;}
+.pv-dato .ds{font-size:10px;margin-top:1px;}
+.pv-obs{font-size:11.5px;color:var(--txt2);margin-top:10px;line-height:1.5;white-space:pre-line;}
+.pv-foot{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.5px;color:var(--txt3);margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+@media(max-width:900px){.pv-grid{grid-template-columns:1fr;}.pv-kpis{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:500px){.pv-datos{grid-template-columns:repeat(2,1fr);}}
 /* inicio: datos en vivo, alertas, últimos trabajos */
 .flota-live{display:flex;gap:18px;justify-content:center;margin-top:18px;flex-wrap:wrap;}
 .flota-live .fl-big{font-family:'Rajdhani',sans-serif;font-size:40px;font-weight:700;line-height:1;}
@@ -225,6 +252,7 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 @media(max-width:700px){.flota-live{gap:10px;}.flota-live .fl-item{min-width:58px;}.flota-live .fl-big{font-size:32px;}.ult-row{grid-template-columns:80px 1fr auto;}.ult-row .ur-t,.ult-row .ur-d{display:none;}}
 .agro-empty{background:var(--bg2);border:1px dashed var(--border);border-radius:10px;padding:40px 24px;text-align:center;color:var(--txt3);font-size:12px;line-height:1.7;}
 .agro-empty b{color:var(--txt1);}
+@media(max-width:1100px){.flota-grid{grid-template-columns:repeat(2,1fr);}}
 @media(max-width:700px){.flota-grid{grid-template-columns:1fr;}.flota-card{min-height:200px;padding:40px 20px;}}
 @media(max-width:1000px){.nav-card-grid{grid-template-columns:repeat(2,1fr);}}
 @media(max-width:600px){.nav-card-grid{grid-template-columns:1fr;}}
@@ -930,6 +958,12 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
       <span class="flota-tag">EN PREPARACIÓN</span>
       <div class="flota-live"><div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin máquinas cargadas</div></div></div>
     </div>
+    <div class="nav-card flota-card part" onclick="navEntrarFlota('particulares')">
+      <span class="nav-card-icon">🚙</span>
+      <div class="nav-card-title">VEHÍCULOS DE USO PARTICULAR</div>
+      <div class="nav-card-sub">Camionetas · Utilitarios</div>
+      <div class="flota-live" id="live-particulares"><div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">…</div><div class="fl-lbl">cargando</div></div></div>
+    </div>
   </div>
   <div class="slabel">🔔 PARA ATENDER HOY</div>
   <div class="alert-strip" id="root-alertas"><div class="alert-item ok"><span class="ai-ico">⏳</span><span class="ai-txt">Cargando…</span></div></div>
@@ -947,6 +981,24 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
     mantenimiento, services, inspecciones y despieces, igual que en la flota industrial.<br>
     <span style="font-size:10px">Se habilita a medida que se carguen las máquinas.</span>
   </div>
+</div>
+
+<!-- ══════════════════════════ VEHÍCULOS DE USO PARTICULAR ══════════════════════════ -->
+<div id="page-part" class="page">
+  <div class="slabel">🚙 VEHÍCULOS DE USO PARTICULAR</div>
+  <div class="pv-kpis" id="pv-kpis"></div>
+  <div class="slabel">🔔 VENCIMIENTOS Y AVISOS</div>
+  <div class="alert-strip" id="pv-alertas"></div>
+  <div class="slabel">📋 LISTADO</div>
+  <div class="pv-bar">
+    <button class="fbtn on" onclick="pvFiltro('todos',this)">TODOS</button>
+    <button class="fbtn" onclick="pvFiltro('ok',this)">🟢 DISPONIBLES</button>
+    <button class="fbtn" onclick="pvFiltro('alert',this)">🟡 EN ALERTA</button>
+    <button class="fbtn" onclick="pvFiltro('bad',this)">🔴 FUERA DE USO</button>
+    <input id="pv-buscar" placeholder="Buscar patente, modelo, área o persona…" oninput="renderPartPage()">
+  </div>
+  <div class="pv-grid" id="pv-lista"></div>
+  <div style="font-size:10px;color:var(--txt3);margin:-10px 0 24px">Fuente: hoja <b style="color:var(--cyan)">VEHICULOS PARTICULARES</b> del Sheet. Los trabajos se toman de MANTENIMIENTO CAMIONES, cruzando por patente o nombre de la unidad.</div>
 </div>
 
 <!-- ══════════════════════════ FLOTA INDUSTRIAL (TARJETAS) ══════════════════════════ -->
@@ -1818,6 +1870,7 @@ async function loadAllData() {
     try { G.otProveedores = parseOTProveedores(await fetchSheet(SHEET_NAMES.otProveedores)); } catch(e) { G.otProveedores = []; console.warn('OT PROVEEDORES:', e); }
 
     try { G.dispHist = parseDispHist(await fetchSheetByName('HISTORIAL DISPONIBILIDAD')); } catch(e) { G.dispHist = []; console.warn('HIST DISP:', e); }
+    try { G.part = parseParticulares(await fetchSheetByName('VEHICULOS PARTICULARES')); } catch(e) { G.part = null; console.warn('VEHICULOS PARTICULARES:', e); }
 
     G.informes = buildInformes();
     G.ultimaCarga = new Date();
@@ -4116,7 +4169,7 @@ function navIr(pageId, groupId){
   mostrarEstadoNav();
 }
 function navEntrarFlota(f){
-  navStack.push(f === 'agricola' ? {type:'agro'} : {type:'home'});
+  navStack.push(f === 'agricola' ? {type:'agro'} : f === 'particulares' ? {type:'part'} : {type:'home'});
   mostrarEstadoNav();
 }
 function navEntrarGrupo(groupId){
@@ -4137,6 +4190,9 @@ function mostrarEstadoNav(){
     document.getElementById('page-root').classList.add('on');
   } else if (top.type === 'agro') {
     document.getElementById('page-agro').classList.add('on');
+  } else if (top.type === 'part') {
+    try { renderPartPage(); } catch(e) { console.warn('PART:', e); }
+    document.getElementById('page-part').classList.add('on');
   } else if (top.type === 'home') {
     renderHomeCards();
     document.getElementById('page-home').classList.add('on');
@@ -4195,6 +4251,22 @@ function renderRootPage(errMsg){
     <div class="fl-item"><div class="fl-sm" style="color:var(--amber)">${alerta.length}</div><div class="fl-lbl">en alerta</div></div>`
     : '<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin datos de disponibilidad</div></div>';
 
+  // 1b) vehículos de uso particular
+  const lp=document.getElementById('live-particulares');
+  if(lp){
+    const P=G.part;
+    if(!P) lp.innerHTML='<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">falta la hoja VEHICULOS PARTICULARES</div></div>';
+    else {
+      const conE=P.filter(v=>v.st), pf=conE.filter(v=>v.st==='bad'), pa=conE.filter(v=>v.st==='alert');
+      const po=conE.length-pf.length, pp=conE.length?Math.round(po/conE.length*100):0;
+      lp.innerHTML = conE.length ? `
+        <div class="fl-item"><div class="fl-big" style="color:${dispColor(pp)}">${pp}%</div><div class="fl-lbl">disponible · ${po}/${conE.length}</div></div>
+        <div class="fl-item"><div class="fl-sm" style="color:var(--red)">${pf.length}</div><div class="fl-lbl">fuera de uso</div></div>
+        <div class="fl-item"><div class="fl-sm" style="color:var(--amber)">${pa.length}</div><div class="fl-lbl">en alerta</div></div>`
+        : '<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin estados cargados</div></div>';
+    }
+  }
+
   // 2) alertas
   const al=[];
   if(fuera.length) al.push({c:'red',i:'🔴',t:`<b>${fuera.length} ${fuera.length===1?'unidad fuera de uso':'unidades fuera de uso'}:</b> ${fuera.slice(0,4).map(u=>_esc(u.unit)).join(', ')}${fuera.length>4?' y '+(fuera.length-4)+' más':''}`,go:"navIr('overview')",lbl:'VER FLOTA →'});
@@ -4204,10 +4276,15 @@ function renderRootPage(errMsg){
   const hace30=new Date(Date.now()-30*86400000);
   const sinOC=(G.informes||[]).filter(i=>{ const d=_rootFecha(i.fecha); return d&&d>=hace30&&!String(i.nCompra||'').trim(); });
   if(sinOC.length) al.push({c:'',i:'🧾',t:`<b>${sinOC.length} ${sinOC.length===1?'informe':'informes'} de los últimos 30 días sin N° de compra</b>`,go:"navIr('informes')",lbl:'VER INFORMES →'});
+  const pAv=pvAvisos().filter(a=>a.doc);
+  if(pAv.length){
+    const venc=pAv.filter(a=>a.c==='red').length;
+    al.push({c:venc?'red':'',i:'🚙',t:`<b>Vehículos particulares: ${pAv.length} ${pAv.length===1?'vencimiento':'vencimientos'} de VTV o seguro</b>${venc?` · <span style="color:var(--red)">${venc} ya ${venc===1?'vencido':'vencidos'}</span>`:' en los próximos 30 días'}`,go:"navStack=[{type:'root'},{type:'part'}];mostrarEstadoNav()",lbl:'VER VEHÍCULOS →'});
+  }
   const elA=document.getElementById('root-alertas');
   if(elA) elA.innerHTML = al.length
     ? al.map(a=>`<div class="alert-item ${a.c}" onclick="${a.go}"><span class="ai-ico">${a.i}</span><span class="ai-txt">${a.t}</span><span class="ai-go">${a.lbl}</span></div>`).join('')
-    : '<div class="alert-item ok"><span class="ai-ico">✅</span><span class="ai-txt">Sin pendientes urgentes en la flota industrial.</span></div>';
+    : '<div class="alert-item ok"><span class="ai-ico">✅</span><span class="ai-txt">Sin pendientes urgentes.</span></div>';
 
   // 4) últimos trabajos
   const ult=(G.informes||[]).map(i=>({...i,_d:_rootFecha(i.fecha)})).filter(i=>i._d).sort((a,b)=>b._d-a._d||(b.filaOrigen||0)-(a.filaOrigen||0)).slice(0,5);
@@ -4216,6 +4293,120 @@ function renderRootPage(errMsg){
   if(elU) elU.innerHTML = ult.length
     ? ult.map(i=>`<div class="ult-row"><span class="ur-f">${_esc(i.fecha)}</span><span><b>${_esc(i.modelo)}</b></span><span class="ur-t" style="color:${col(i.tipoMtto)};border:1px solid ${col(i.tipoMtto)}">${_esc((i.tipoMtto||'—').toUpperCase())}</span><span class="ur-d" title="${_esc(i.falla)}">${_esc(i.falla)}</span>${i.informe?`<a href="${_esc(i.informe)}" target="_blank" rel="noopener">VER PDF →</a>`:'<span></span>'}</div>`).join('')
     : '<div class="ult-row" style="grid-template-columns:1fr"><span class="ur-d">Todavía no hay informes cargados.</span></div>';
+}
+
+// ═══════════════════════════════════════════════════════
+//  VEHÍCULOS DE USO PARTICULAR (hoja VEHICULOS PARTICULARES)
+// ═══════════════════════════════════════════════════════
+const PV_DIAS_AVISO = 30, PV_KM_AVISO = 2000;
+let pvFiltroAct = 'todos';
+function _pvNorm(t){ return String(t||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]/g,''); }
+function _pvFecha(t){
+  t=String(t||'').trim(); if(!t) return null;
+  let m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if(m){ let y=+m[3]; if(y<100) y+=2000; const d=new Date(y,+m[2]-1,+m[1]); return isNaN(d)?null:d; }
+  m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m){ const d=new Date(+m[1],+m[2]-1,+m[3]); return isNaN(d)?null:d; }
+  return null;
+}
+function _pvNum(t){ const v=String(t||'').replace(/[^\d]/g,''); return v?+v:null; }
+function parseParticulares(rows){
+  if(!rows||!rows.length) return null;
+  const hi=rows.findIndex(r=>r.some(c=>_pvNorm(c)==='PATENTE'));
+  if(hi<0) return null; // si la hoja no existe, Google devuelve otra: se descarta
+  const h=rows[hi].map(_pvNorm);
+  const col=(...k)=>h.findIndex(x=>k.some(kk=>x===kk||x.startsWith(kk)));
+  const iU=col('UNIDAD'), iM=col('MODELO'), iP=col('PATENTE'), iE=col('EMPRESAAREA','EMPRESA','AREA'), iA=col('ASIGNADO'),
+        iS=col('ESTADO'), iO=col('OBSERVACION'), iK=col('KMACTUAL'), iFK=col('FECHAKM'), iSv=col('PROXSERVICE','PROXIMOSERVICE'),
+        iV=col('VENCEVTV','VTV'), iSg=col('VENCESEGURO','SEGURO');
+  const g=(r,i)=>i>=0?String(r[i]||'').trim():'';
+  const out=[];
+  rows.slice(hi+1).forEach(r=>{
+    const pat=_pvNorm(g(r,iP)); if(!pat) return;
+    const est=g(r,iS).toUpperCase();
+    const st=!est||est==='?'?'':est.includes('FUERA')?'bad':est.includes('ALERTA')?'alert':(est.includes('BUEN')||est.includes('DISPON'))?'ok':'';
+    out.push({unidad:g(r,iU), modelo:g(r,iM), pat, area:g(r,iE), asig:g(r,iA), estado:g(r,iS), st, obs:g(r,iO),
+      km:_pvNum(g(r,iK)), fechaKm:_pvFecha(g(r,iFK)), prox:_pvNum(g(r,iSv)),
+      vtv:_pvFecha(g(r,iV)), vtvTxt:g(r,iV), seg:_pvFecha(g(r,iSg)), segTxt:g(r,iSg)});
+  });
+  return out;
+}
+function _pvDias(d){ if(!d) return null; const h=new Date(); h.setHours(0,0,0,0); return Math.round((d-h)/86400000); }
+function _pvNombre(v){ return (v.unidad+' '+v.modelo).replace(/\s+/g,' ').trim(); }
+function pvTrabajos(v){
+  const nU=_pvNorm(v.unidad), nM=_pvNorm(v.modelo);
+  return (G.histCam||[]).filter(t=>{ const n=_pvNorm(t.unit); return n.includes(v.pat)||(nM&&n===nM)||(nU&&n===nU)||(nU&&nM&&n===nU+nM); });
+}
+function pvAvisos(){
+  const P=G.part||[], av=[];
+  P.forEach(v=>{
+    const nom=`<b>${_esc(_pvNombre(v))}</b> (${v.pat})`;
+    [['VTV',v.vtv,'a'],['Seguro',v.seg,'o']].forEach(([n,d,g])=>{
+      const dd=_pvDias(d); if(dd===null) return;
+      if(dd<0) av.push({c:'red',i:'📄',doc:true,ord:dd,t:`${nom}: <b>${n} vencid${g}</b> hace ${-dd} ${-dd===1?'día':'días'} (${d.toLocaleDateString('es-AR')})`});
+      else if(dd<=PV_DIAS_AVISO) av.push({c:'',i:'📄',doc:true,ord:dd,t:`${nom}: ${n} vence ${dd===0?'<b>hoy</b>':`en <b>${dd} ${dd===1?'día':'días'}</b>`} (${d.toLocaleDateString('es-AR')})`});
+    });
+    if(v.km!==null&&v.prox!==null){
+      const f=v.prox-v.km;
+      if(f<=0) av.push({c:'red',i:'🔧',ord:-1000,t:`${nom}: <b>service vencido</b> (pasado por ${(-f).toLocaleString('es-AR')} km)`});
+      else if(f<=PV_KM_AVISO) av.push({c:'',i:'🔧',ord:500,t:`${nom}: service en <b>${f.toLocaleString('es-AR')} km</b>`});
+    }
+  });
+  return av.sort((a,b)=>(a.c==='red'?0:1)-(b.c==='red'?0:1)||a.ord-b.ord);
+}
+function pvFiltro(f,btn){
+  pvFiltroAct=f;
+  document.querySelectorAll('#page-part .pv-bar .fbtn').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  renderPartPage();
+}
+function renderPartPage(){
+  const P=G.part, K=document.getElementById('pv-kpis'), A=document.getElementById('pv-alertas'), L=document.getElementById('pv-lista');
+  if(!K) return;
+  if(!P){
+    K.innerHTML=''; A.innerHTML='';
+    L.innerHTML='<div class="agro-empty" style="grid-column:1/-1">No se encontró la hoja <b>VEHICULOS PARTICULARES</b> en el Sheet, o le falta la columna PATENTE.</div>';
+    return;
+  }
+  const n=st=>P.filter(v=>v.st===st).length, av=pvAvisos();
+  const sd=P.filter(v=>!v.st).length;
+  const kp=(v,l,c)=>`<div class="pv-kpi" style="border-top-color:${c}"><div class="v" style="color:${c}">${v}</div><div class="l">${l}</div></div>`;
+  K.innerHTML=kp(n('ok'),'Disponibles','var(--green)')+kp(n('alert'),'En alerta','var(--amber)')+kp(n('bad'),'Fuera de uso','var(--red)')+
+    kp(P.length,'Vehículos'+(sd?` · ${sd} sin estado`:''),'var(--purple)');
+  const faltan=P.filter(v=>!v.vtv||!v.seg).length;
+  let ah=av.map(a=>`<div class="alert-item ${a.c}" style="cursor:default"><span class="ai-ico">${a.i}</span><span class="ai-txt">${a.t}</span></div>`).join('');
+  if(!av.length) ah='<div class="alert-item ok"><span class="ai-ico">✅</span><span class="ai-txt">Sin vencimientos de VTV o seguro en los próximos '+PV_DIAS_AVISO+' días ni services próximos.</span></div>';
+  if(faltan) ah+=`<div class="alert-item" style="cursor:default;border-left-color:var(--txt3)"><span class="ai-ico">✏️</span><span class="ai-txt">${faltan} ${faltan===1?'vehículo no tiene':'vehículos no tienen'} cargada la fecha de VTV o de seguro.</span></div>`;
+  A.innerHTML=ah;
+
+  const q=_pvNorm((document.getElementById('pv-buscar')||{}).value||'');
+  const ordEst={bad:0,alert:1,'':2,ok:3};
+  const lista=P.filter(v=>pvFiltroAct==='todos'||v.st===pvFiltroAct)
+    .filter(v=>!q||_pvNorm([v.unidad,v.modelo,v.pat,v.area,v.asig].join(' ')).includes(q))
+    .sort((a,b)=>ordEst[a.st]-ordEst[b.st]);
+  const estLbl={ok:['DISPONIBLE','var(--green)'],alert:['EN ALERTA','var(--amber)'],bad:['FUERA DE USO','var(--red)'],'':['SIN ESTADO','var(--txt3)']};
+  const fdoc=d=>{ const dd=_pvDias(d); if(dd===null) return {v:'—',s:'<span style="color:var(--txt3)">sin dato</span>'};
+    const c=dd<0?'var(--red)':dd<=PV_DIAS_AVISO?'var(--amber)':'var(--green)';
+    return {v:d.toLocaleDateString('es-AR'),s:`<span style="color:${c}">${dd<0?'vencido':dd===0?'vence hoy':'faltan '+dd+' d'}</span>`}; };
+  L.innerHTML=lista.length?lista.map(v=>{
+    const [el,ec]=estLbl[v.st], tr=pvTrabajos(v);
+    const ult=tr.map(t=>({t,d:_pvFecha(t.ini)})).filter(x=>x.d).sort((a,b)=>b.d-a.d)[0];
+    const kmTxt=v.km!==null?v.km.toLocaleString('es-AR'):'—';
+    const kmSub=v.fechaKm?`<span style="color:var(--txt3)">al ${v.fechaKm.toLocaleDateString('es-AR')}</span>`:'';
+    let sv={v:'—',s:'<span style="color:var(--txt3)">sin dato</span>'};
+    if(v.prox!==null){ const f=v.km!==null?v.prox-v.km:null;
+      sv={v:v.prox.toLocaleString('es-AR'),s:f===null?'':`<span style="color:${f<=0?'var(--red)':f<=PV_KM_AVISO?'var(--amber)':'var(--green)'}">${f<=0?'vencido':'faltan '+f.toLocaleString('es-AR')+' km'}</span>`}; }
+    const vt=fdoc(v.vtv), sg=fdoc(v.seg);
+    const dato=(l,o)=>`<div class="pv-dato"><div class="dl">${l}</div><div class="dv">${o.v}</div><div class="ds">${o.s||''}</div></div>`;
+    return `<div class="pv-card ${v.st}">
+      <div class="pv-head"><div><div class="pv-name">${_esc(_pvNombre(v)||v.pat)}</div><span class="pv-pat">${v.pat}</span></div>
+        <span class="pv-est" style="color:${ec};border-color:${ec}">${el}</span></div>
+      <div class="pv-meta">${v.area?'<b>'+_esc(v.area)+'</b>':'<span>sin área</span>'} · ${v.asig?'Asignado a <b>'+_esc(v.asig)+'</b>':'sin asignar'}</div>
+      <div class="pv-datos">${dato('Km actual',{v:kmTxt,s:kmSub})}${dato('Próx. service',sv)}${dato('Vence VTV',vt)}${dato('Vence seguro',sg)}</div>
+      ${v.obs?`<div class="pv-obs">${_esc(v.obs)}</div>`:''}
+      <div class="pv-foot">${tr.length?`🔧 ${tr.length} ${tr.length===1?'trabajo cargado':'trabajos cargados'}${ult?` · último ${ult.d.toLocaleDateString('es-AR')}: ${_esc(ult.t.falla||ult.t.desc||'')}`:''}`:'🔧 Sin trabajos cargados en el formulario'}</div>
+    </div>`;
+  }).join(''):'<div class="agro-empty" style="grid-column:1/-1">No hay vehículos con ese filtro.</div>';
 }
 
 function renderHomeCards(){
