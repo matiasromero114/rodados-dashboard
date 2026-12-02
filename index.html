@@ -225,6 +225,21 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 .pv-dato .ds{font-size:10px;margin-top:1px;}
 .pv-obs{font-size:11.5px;color:var(--txt2);margin-top:10px;line-height:1.5;white-space:pre-line;}
 .pv-foot{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:.5px;color:var(--txt3);margin-top:10px;padding-top:8px;border-top:1px solid var(--border);}
+.pv-thumb{width:64px;height:44px;border-radius:5px;object-fit:cover;background:var(--bg3);border:1px solid var(--border);cursor:zoom-in;flex-shrink:0;}
+.pv-noimg{width:64px;height:44px;border-radius:5px;background:var(--bg3);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;font-size:20px;opacity:.6;flex-shrink:0;cursor:pointer;}
+.pv-ucell{display:flex;gap:10px;align-items:center;}
+.pv-ced{display:inline-block;margin-top:3px;font-size:9.5px;color:var(--cyan);cursor:pointer;font-family:'JetBrains Mono',monospace;letter-spacing:.5px;}
+.pv-ced:hover{text-decoration:underline;}
+#pv-modal{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:9999;display:none;align-items:center;justify-content:center;padding:20px;}
+#pv-modal.on{display:flex;}
+#pv-modal .box{background:var(--bg2);border:1px solid var(--border);border-radius:10px;max-width:920px;width:100%;max-height:94vh;overflow:auto;padding:16px 18px;}
+#pv-modal .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;}
+#pv-modal .tit{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--txt1);line-height:1.1;}
+#pv-modal .x{background:none;border:1px solid var(--border);color:var(--txt2);border-radius:4px;font-size:16px;padding:2px 10px;cursor:pointer;}
+#pv-modal .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+#pv-modal .img{text-align:center;background:var(--bg3);border-radius:6px;min-height:200px;display:flex;align-items:center;justify-content:center;}
+#pv-modal .img img{max-width:100%;max-height:68vh;border-radius:6px;display:block;}
+#pv-modal .vacio{color:var(--txt3);font-size:12px;padding:60px 20px;}
 @media(max-width:900px){.pv-grid{grid-template-columns:1fr;}.pv-kpis{grid-template-columns:repeat(2,1fr);}}
 @media(max-width:500px){.pv-datos{grid-template-columns:repeat(2,1fr);}}
 /* inicio: datos en vivo, alertas, últimos trabajos */
@@ -4323,14 +4338,17 @@ function parseParticulares(rows){
   const col=(...k)=>h.findIndex(x=>k.some(kk=>x===kk||x.startsWith(kk)));
   const iU=col('UNIDAD'), iM=col('MODELO'), iP=col('PATENTE'), iE=col('EMPRESAAREA','EMPRESA','AREA'), iA=col('ASIGNADO'),
         iS=col('ESTADO'), iO=col('OBSERVACION'), iK=col('KMACTUAL'), iFK=col('FECHAKM'), iSv=col('PROXSERVICE','PROXIMOSERVICE'),
-        iV=col('VENCEVTV','VTV'), iSg=col('VENCESEGURO','SEGURO');
+        iV=col('VENCEVTV','VTV'), iSg=col('VENCESEGURO','SEGURO'), iAn=col('ANO','ANIO');
   const g=(r,i)=>i>=0?String(r[i]||'').trim():'';
   const out=[];
   rows.slice(hi+1).forEach(r=>{
     const pat=_pvNorm(g(r,iP)); if(!pat) return;
     const est=g(r,iS).toUpperCase();
     const st=!est||est==='?'?'':est.includes('FUERA')?'bad':est.includes('ALERTA')?'alert':(est.includes('BUEN')||est.includes('DISPON'))?'ok':'';
-    out.push({unidad:g(r,iU), modelo:g(r,iM), pat, area:g(r,iE), asig:g(r,iA), estado:g(r,iS), st, obs:g(r,iO),
+    let modelo=g(r,iM).replace(/\s+/g,' ').trim(), anio=g(r,iAn);
+    const mA=modelo.match(/\bA[ÑN]O\s*:?\s*((?:19|20)\d{2})\b/i);
+    if(mA){ if(!anio) anio=mA[1]; modelo=modelo.replace(mA[0],'').replace(/\s+/g,' ').trim(); }
+    out.push({unidad:g(r,iU), modelo, anio, pat, area:g(r,iE), asig:g(r,iA), estado:g(r,iS), st, obs:g(r,iO),
       km:_pvNum(g(r,iK)), fechaKm:_pvFecha(g(r,iFK)), prox:_pvNum(g(r,iSv)),
       vtv:_pvFecha(g(r,iV)), vtvTxt:g(r,iV), seg:_pvFecha(g(r,iSg)), segTxt:g(r,iSg)});
   });
@@ -4359,6 +4377,22 @@ function pvAvisos(){
   });
   return av.sort((a,b)=>(a.c==='red'?0:1)-(b.c==='red'?0:1)||a.ord-b.ord);
 }
+// Fotos y cédulas: archivos en el repositorio, nombrados por patente.
+//   img/vehiculos/PATENTE.jpg  ·  img/cedulas/PATENTE.jpg (frente)  ·  img/cedulas/PATENTE_dorso.jpg
+const PV_IMG_DIR='img/vehiculos/', PV_CED_DIR='img/cedulas/';
+function pvAbrirModal(pat,vista){
+  const v=(G.part||[]).find(x=>x.pat===pat); if(!v) return;
+  document.getElementById('pvm-tit').textContent=_pvNombre(v)+(v.anio?' · '+v.anio:'');
+  document.getElementById('pvm-sub').textContent=[pat,v.area,v.asig].filter(Boolean).join(' · ');
+  const vistas=[['foto','🚙 FOTO',PV_IMG_DIR+pat+'.jpg'],['ced','🪪 CÉDULA · FRENTE',PV_CED_DIR+pat+'.jpg'],['dorso','🪪 CÉDULA · DORSO',PV_CED_DIR+pat+'_dorso.jpg']];
+  document.getElementById('pvm-tabs').innerHTML=vistas.map(([k,l])=>`<button class="fbtn${k===vista?' on':''}" onclick="pvAbrirModal('${pat}','${k}')">${l}</button>`).join('');
+  const sel=vistas.find(x=>x[0]===vista)||vistas[0];
+  document.getElementById('pvm-img').innerHTML=`<img src="${sel[2]}" alt="" onerror="this.outerHTML='<div class=&quot;vacio&quot;>Todavía no hay imagen cargada.<br>Archivo esperado: <b>${sel[2]}</b></div>'">`;
+  document.getElementById('pv-modal').classList.add('on');
+}
+function pvCerrarModal(){ document.getElementById('pv-modal').classList.remove('on'); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') pvCerrarModal(); });
+
 function pvFiltro(f,btn){
   pvFiltroAct=f;
   document.querySelectorAll('#page-part .pv-bar .fbtn').forEach(b=>b.classList.remove('on'));
@@ -4407,8 +4441,10 @@ function renderPartPage(){
     const nombre=v.unidad||v.modelo||v.pat;
     const trab=tr.length?`<div style="font-size:10px;color:var(--txt3);margin-top:4px">🔧 ${tr.length} ${tr.length===1?'trabajo':'trabajos'}${ult?` · último ${ult.d.toLocaleDateString('es-AR')}: ${_esc(ult.t.falla||ult.t.desc||'')}`:''}</div>`:'';
     return `<tr>
-      <td><div class="uname">${_esc(nombre)}</div>${sub(v.pat)}</td>
-      <td><div class="umodel">${_esc(v.modelo)||'—'}</div></td>
+      <td><div class="pv-ucell">
+        <img class="pv-thumb" src="${PV_IMG_DIR}${v.pat}.jpg" alt="" loading="lazy" onclick="pvAbrirModal('${v.pat}','foto')" onerror="this.outerHTML='<div class=&quot;pv-noimg&quot; title=&quot;Sin foto cargada&quot; onclick=&quot;pvAbrirModal(\\'${v.pat}\\',\\'foto\\')&quot;>🚙</div>'">
+        <div><div class="uname">${_esc(nombre)}</div>${sub(v.pat)}<span class="pv-ced" onclick="pvAbrirModal('${v.pat}','ced')">🪪 CÉDULA</span></div></div></td>
+      <td><div class="umodel">${_esc(v.modelo)||'—'}</div>${v.anio?sub('Año '+_esc(v.anio)):''}</td>
       <td>${v.area?`<span class="stag">${_esc(v.area)}</span>`:'<span class="obs-none">—</span>'}${v.asig?sub(_esc(v.asig),'var(--txt2)'):''}</td>
       <td><span class="pill ${ec}">${el}</span></td>
       <td>${km}</td><td>${fdoc(v.vtv)}</td><td>${fdoc(v.seg)}</td>
@@ -4931,5 +4967,13 @@ function despieceFsOpen(){return document.querySelector('.despWrap.full')}
 document.addEventListener('fullscreenchange',()=>{const w=despieceFsOpen();if(w&&!document.fullscreenElement)despieceFs(w.id.replace('Wrap',''))});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=despieceFsOpen();if(w)despieceFs(w.id.replace('Wrap',''))}});
 </script>
+<div id="pv-modal" onclick="if(event.target===this)pvCerrarModal()">
+  <div class="box">
+    <div class="top"><div><div class="tit" id="pvm-tit"></div><div id="pvm-sub" style="font-size:11px;color:var(--txt3);margin-top:4px"></div></div>
+      <button class="x" onclick="pvCerrarModal()">✕</button></div>
+    <div class="tabs" id="pvm-tabs"></div>
+    <div class="img" id="pvm-img"></div>
+  </div>
+</div>
 </body>
 </html>
