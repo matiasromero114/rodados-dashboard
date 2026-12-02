@@ -239,6 +239,10 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 #pv-modal .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
 #pv-modal .img{text-align:center;background:var(--bg3);border-radius:6px;min-height:200px;display:flex;align-items:center;justify-content:center;}
 #pv-modal .img img{max-width:100%;max-height:68vh;border-radius:6px;display:block;}
+#pv-modal .img img#pvm-main{margin:0 auto;}
+#pv-modal .pvm-strip{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px;}
+#pv-modal .pvm-strip img{width:84px;height:60px;object-fit:cover;border-radius:4px;border:1px solid var(--border);cursor:pointer;opacity:.8;}
+#pv-modal .pvm-strip img:hover{opacity:1;border-color:var(--cyan);}
 #pv-modal .vacio{color:var(--txt3);font-size:12px;padding:60px 20px;}
 @media(max-width:900px){.pv-grid{grid-template-columns:1fr;}.pv-kpis{grid-template-columns:repeat(2,1fr);}}
 @media(max-width:500px){.pv-datos{grid-template-columns:repeat(2,1fr);}}
@@ -4387,7 +4391,13 @@ function pvAbrirModal(pat,vista){
   const vistas=[['foto','🚙 FOTO',PV_IMG_DIR+pat+'.jpg'],['ced','🪪 CÉDULA · FRENTE',PV_CED_DIR+pat+'.jpg'],['dorso','🪪 CÉDULA · DORSO',PV_CED_DIR+pat+'_dorso.jpg']];
   document.getElementById('pvm-tabs').innerHTML=vistas.map(([k,l])=>`<button class="fbtn${k===vista?' on':''}" onclick="pvAbrirModal('${pat}','${k}')">${l}</button>`).join('');
   const sel=vistas.find(x=>x[0]===vista)||vistas[0];
-  document.getElementById('pvm-img').innerHTML=`<img src="${sel[2]}" alt="" onerror="this.outerHTML='<div class=&quot;vacio&quot;>Todavía no hay imagen cargada.<br>Archivo esperado: <b>${sel[2]}</b></div>'">`;
+  const falta=`this.outerHTML='<div class=&quot;vacio&quot;>Todavía no hay imagen cargada.<br>Archivo esperado: <b>${sel[2]}</b></div>'`;
+  let h=`<img id="pvm-main" src="${sel[2]}" alt="" onerror="${falta}">`;
+  if(sel[0]==='foto'){ // fotos extra: PATENTE_2.jpg … PATENTE_6.jpg (las que no existen se ocultan solas)
+    const fs=[PV_IMG_DIR+pat+'.jpg'].concat([2,3,4,5,6].map(n=>`${PV_IMG_DIR}${pat}_${n}.jpg`));
+    h=`<div style="width:100%">${h}<div class="pvm-strip">${fs.map(f=>`<img src="${f}" alt="" onclick="var m=document.getElementById('pvm-main');if(m)m.src=this.src" onerror="this.remove()">`).join('')}</div></div>`;
+  }
+  document.getElementById('pvm-img').innerHTML=h;
   document.getElementById('pv-modal').classList.add('on');
 }
 function pvCerrarModal(){ document.getElementById('pv-modal').classList.remove('on'); }
