@@ -1909,6 +1909,7 @@ async function loadAllData() {
     try { renderRootPage(e.message); } catch(x) {}
   }
   document.getElementById('loading').classList.add('hide');
+  try{ pvDeepLink(); }catch(e){ console.warn('LINK VEHICULO:', e); }
 }
 
 function toggleCfgBar(){
@@ -4399,6 +4400,17 @@ function pvAbrirModal(pat,vista){
   }
   document.getElementById('pvm-img').innerHTML=h;
   document.getElementById('pv-modal').classList.add('on');
+}
+// Link directo a una camioneta: index.html?v=PATENTE (lo usa el informe por mail)
+let pvLinkUsado=false;
+function pvDeepLink(){
+  if(pvLinkUsado) return;
+  const q=new URLSearchParams(location.search).get('v')||(location.hash.match(/v=([A-Za-z0-9 ]+)/)||[])[1];
+  if(!q||!G.part) return;
+  pvLinkUsado=true;
+  const pat=_pvNorm(q); if(!G.part.some(x=>x.pat===pat)) return;
+  navStack=[{type:'root'},{type:'part'}]; mostrarEstadoNav();
+  pvAbrirModal(pat,'foto');
 }
 function pvCerrarModal(){ document.getElementById('pv-modal').classList.remove('on'); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') pvCerrarModal(); });
