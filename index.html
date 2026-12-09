@@ -270,6 +270,15 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 .ult-row .ur-d{color:var(--txt2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ult-row a{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--blue);text-decoration:none;letter-spacing:1px;}
 @media(max-width:700px){.flota-live{gap:10px;}.flota-live .fl-item{min-width:58px;}.flota-live .fl-big{font-size:32px;}.ult-row{grid-template-columns:80px 1fr auto;}.ult-row .ur-t,.ult-row .ur-d{display:none;}}
+.ag-fincas{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:22px;}
+.ag-finca{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:12px 14px;cursor:pointer;transition:border-color .15s;}
+.ag-finca:hover,.ag-finca.on{border-color:var(--green);}
+.ag-finca .fn{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;color:var(--txt1);}
+.ag-finca .fp{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;line-height:1.1;margin-top:4px;}
+.ag-finca .fs{font-size:10px;color:var(--txt3);}
+.ag-dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;}
+.ag-dot{width:11px;height:11px;border-radius:50%;}
+.ag-bar select{background:var(--bg2);border:1px solid var(--border);border-radius:4px;color:var(--txt1);padding:6px 8px;font-size:12px;}
 .agro-empty{background:var(--bg2);border:1px dashed var(--border);border-radius:10px;padding:40px 24px;text-align:center;color:var(--txt3);font-size:12px;line-height:1.7;}
 .agro-empty b{color:var(--txt1);}
 @media(max-width:700px){.flota-grid{grid-template-columns:1fr;}.flota-card.part{width:100%;}.flota-card{min-height:200px;padding:40px 20px;}}
@@ -974,8 +983,7 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
       <span class="nav-card-icon">🚜</span>
       <div class="nav-card-title">FLOTA AGRÍCOLA</div>
       <div class="nav-card-sub">Tractores · Implementos · Maquinaria agrícola</div>
-      <span class="flota-tag">EN PREPARACIÓN</span>
-      <div class="flota-live"><div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin máquinas cargadas</div></div></div>
+      <div class="flota-live" id="live-agro"><div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">…</div><div class="fl-lbl">cargando</div></div></div>
     </div>
     <div class="nav-card flota-card part" onclick="navEntrarFlota('particulares')">
       <span class="nav-card-icon">🚙</span>
@@ -993,13 +1001,25 @@ tbody tr:hover td{background:rgba(0,170,255,0.03);}
 <!-- ══════════════════════════ FLOTA AGRÍCOLA ══════════════════════════ -->
 <div id="page-agro" class="page">
   <div class="slabel">🚜 FLOTA AGRÍCOLA</div>
-  <div class="agro-empty">
-    <div style="font-size:40px;margin-bottom:10px">🌾</div>
-    <b>Sección en preparación</b><br>
-    Acá se va a gestionar el mantenimiento de la flota agrícola: listado de máquinas,<br>
-    mantenimiento, services, inspecciones y despieces, igual que en la flota industrial.<br>
-    <span style="font-size:10px">Se habilita a medida que se carguen las máquinas.</span>
+  <div class="pv-kpis" id="ag-kpis"></div>
+  <div class="slabel">📍 POR FINCA</div>
+  <div class="ag-fincas" id="ag-fincas"></div>
+  <div class="slabel">📋 LISTADO</div>
+  <div class="pv-bar ag-bar">
+    <button class="fbtn on" onclick="agFiltro('todos',this)">TODOS</button>
+    <button class="fbtn" onclick="agFiltro('ok',this)">🟢 DISPONIBLES</button>
+    <button class="fbtn" onclick="agFiltro('alert',this)">🟡 EN ALERTA</button>
+    <button class="fbtn" onclick="agFiltro('bad',this)">🔴 FUERA DE USO</button>
+    <select id="ag-finca" onchange="renderAgroPage()"><option value="">Todas las fincas</option></select>
+    <input id="ag-buscar" placeholder="Buscar marca, modelo, finca u observación…" oninput="renderAgroPage()">
   </div>
+  <div class="tbl-wrap" style="overflow-x:auto;margin-bottom:24px">
+    <table style="min-width:960px;">
+      <thead><tr><th>FINCA</th><th>EQUIPO</th><th>ESTADO</th><th>HORÓMETRO / PRÓX. SERVICE</th><th>PARADA</th><th>OBSERVACIONES</th></tr></thead>
+      <tbody id="ag-lista"></tbody>
+    </table>
+  </div>
+  <div style="font-size:10px;color:var(--txt3);margin:-14px 0 24px">Fuente: hoja <b style="color:var(--cyan)">FLOTA AGRICOLA</b> del Sheet. Los días parado se calculan desde la columna FUERA DE SERVICIO DESDE.</div>
 </div>
 
 <!-- ══════════════════════════ VEHÍCULOS DE USO PARTICULAR ══════════════════════════ -->
@@ -1895,6 +1915,7 @@ async function loadAllData() {
 
     try { G.dispHist = parseDispHist(await fetchSheetByName('HISTORIAL DISPONIBILIDAD')); } catch(e) { G.dispHist = []; console.warn('HIST DISP:', e); }
     try { G.part = parseParticulares(await fetchSheetByName('VEHICULOS PARTICULARES')); } catch(e) { G.part = null; console.warn('VEHICULOS PARTICULARES:', e); }
+    try { G.agro = parseAgro(await fetchSheetByName('FLOTA AGRICOLA')); } catch(e) { G.agro = null; console.warn('FLOTA AGRICOLA:', e); }
 
     G.informes = buildInformes();
     G.ultimaCarga = new Date();
@@ -4214,6 +4235,7 @@ function mostrarEstadoNav(){
     try { if (G.ultimaCarga) renderRootPage(); } catch(e) {}
     document.getElementById('page-root').classList.add('on');
   } else if (top.type === 'agro') {
+    try { renderAgroPage(); } catch(e) { console.warn('AGRO:', e); }
     document.getElementById('page-agro').classList.add('on');
   } else if (top.type === 'part') {
     try { renderPartPage(); } catch(e) { console.warn('PART:', e); }
@@ -4288,6 +4310,21 @@ function renderRootPage(errMsg){
         <div class="fl-item"><div class="fl-big" style="color:${dispColor(pp)}">${pp}%</div><div class="fl-lbl">disponible · ${po}/${conE.length}</div></div>
         <div class="fl-item"><div class="fl-sm" style="color:var(--red)">${pf.length}</div><div class="fl-lbl">fuera de uso</div></div>
         <div class="fl-item"><div class="fl-sm" style="color:var(--amber)">${pa.length}</div><div class="fl-lbl">en alerta</div></div>`
+        : '<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin estados cargados</div></div>';
+    }
+  }
+
+  // 1c) flota agrícola
+  const la=document.getElementById('live-agro');
+  if(la){
+    const Ag=(G.agro||[]).filter(v=>v.st);
+    if(!G.agro) la.innerHTML='<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">falta la hoja FLOTA AGRICOLA</div></div>';
+    else {
+      const af=Ag.filter(v=>v.st==='bad'), aa=Ag.filter(v=>v.st==='alert'), ao=Ag.length-af.length, ap=Ag.length?Math.round(ao/Ag.length*100):0;
+      la.innerHTML = Ag.length ? `
+        <div class="fl-item"><div class="fl-big" style="color:${dispColor(ap)}">${ap}%</div><div class="fl-lbl">disponible · ${ao}/${Ag.length}</div></div>
+        <div class="fl-item"><div class="fl-sm" style="color:var(--red)">${af.length}</div><div class="fl-lbl">fuera de uso</div></div>
+        <div class="fl-item"><div class="fl-sm" style="color:var(--amber)">${aa.length}</div><div class="fl-lbl">en alerta</div></div>`
         : '<div class="fl-item"><div class="fl-sm" style="color:var(--txt3)">—</div><div class="fl-lbl">sin estados cargados</div></div>';
     }
   }
@@ -4472,6 +4509,110 @@ function renderPartPage(){
       <td>${km}</td><td>${fdoc(v.vtv)}</td><td>${fdoc(v.seg)}</td>
       <td class="obs">${v.obs?_esc(v.obs).replace(/\n/g,'<br>'):'<span class="obs-none">Sin observaciones</span>'}${trab}</td></tr>`;
   }).join(''):'<tr><td colspan="8" class="no-data">No hay vehículos con ese filtro.</td></tr>';
+}
+
+// ═══════════════════════════════════════════════════════
+//  FLOTA AGRÍCOLA (hoja FLOTA AGRICOLA)
+// ═══════════════════════════════════════════════════════
+const AG_HS_AVISO = 50;          // aviso de service cuando faltan estas horas o menos
+let agFiltroAct = 'todos';
+function parseAgro(rows){
+  if(!rows||!rows.length) return null;
+  const hi=rows.findIndex(r=>{ const n=r.map(_pvNorm); return n.includes('FINCA')&&n.includes('EQUIPO'); });
+  if(hi<0) return null; // si la hoja no existe, Google devuelve otra: se descarta
+  const h=rows[hi].map(_pvNorm);
+  const col=(...k)=>h.findIndex(x=>k.some(kk=>x===kk||x.startsWith(kk)));
+  const iF=col('FINCA'), iC=col('CODIGO'), iE=col('EQUIPO'), iMa=col('MARCA'), iMo=col('MODELO'), iS=col('ESTADO'),
+        iO=col('OBSERVACION'), iP=col('NPEDIDO','PEDIDO'), iH=col('HOROMETRO'), iPS=col('PROXSERVICE','PROXIMOSERVICE'),
+        iD=col('FUERADESERVICIODESDE','FUERADESERVICIO'), iMot=col('MOTIVO'), iSit=col('SITUACION');
+  const g=(r,i)=>i>=0?String(r[i]||'').trim():'';
+  const out=[];
+  rows.slice(hi+1).forEach((r,k)=>{
+    const finca=g(r,iF), marca=g(r,iMa), modelo=g(r,iMo), equipo=g(r,iE);
+    if(!finca&&!marca&&!modelo) return;
+    const est=g(r,iS).toUpperCase();
+    const st=!est?'':est.includes('FUERA')?'bad':est.includes('ALERTA')?'alert':est.includes('RELEV')?'':(est.includes('BUEN')||est.includes('DISPON'))?'ok':'';
+    out.push({id:k, finca, codigo:g(r,iC), equipo, marca, modelo, estado:g(r,iS), st, obs:g(r,iO), pedido:g(r,iP),
+      hs:_pvNum(g(r,iH)), prox:_pvNum(g(r,iPS)), desde:_pvFecha(g(r,iD)), motivo:g(r,iMot), situacion:g(r,iSit)});
+  });
+  return out;
+}
+function _agNombre(v){ return [v.marca,v.modelo].filter(Boolean).join(' ').replace(/\s+/g,' ').trim()||v.equipo||'—'; }
+const AG_ORDEN_FINCAS=['RIOFAMAILLA','FINCAZUL','MARGESI','TDA','TDB','TDF'];
+function _agFincas(){ const o=[]; (G.agro||[]).forEach(v=>{ const f=v.finca||'SIN FINCA'; if(!o.includes(f)) o.push(f); });
+  const k=f=>{ const i=AG_ORDEN_FINCAS.indexOf(_pvNorm(f)); return i<0?99:i; }; return o.sort((a,b)=>k(a)-k(b)); }
+function agFiltro(f,btn){
+  agFiltroAct=f;
+  document.querySelectorAll('#page-agro .ag-bar .fbtn').forEach(b=>b.classList.remove('on'));
+  if(btn) btn.classList.add('on');
+  renderAgroPage();
+}
+function agElegirFinca(f){
+  const sel=document.getElementById('ag-finca'); if(!sel) return;
+  sel.value = sel.value===f ? '' : f;
+  renderAgroPage();
+}
+function renderAgroPage(){
+  const A=G.agro, K=document.getElementById('ag-kpis'), F=document.getElementById('ag-fincas'), L=document.getElementById('ag-lista'), S=document.getElementById('ag-finca');
+  if(!K) return;
+  if(!A){
+    K.innerHTML=''; F.innerHTML='';
+    L.innerHTML='<tr><td colspan="6" class="no-data">No se encontró la hoja FLOTA AGRICOLA en el Sheet, o le faltan las columnas FINCA y EQUIPO.</td></tr>';
+    return;
+  }
+  const n=(arr,st)=>arr.filter(v=>v.st===st).length;
+  const sd=A.filter(v=>!v.st).length;
+  const kp=(v,l,c)=>`<div class="pv-kpi" style="border-top-color:${c}"><div class="v" style="color:${c}">${v}</div><div class="l">${l}</div></div>`;
+  K.innerHTML=kp(n(A,'ok'),'Disponibles','var(--green)')+kp(n(A,'alert'),'En alerta','var(--amber)')+kp(n(A,'bad'),'Fuera de uso','var(--red)')+
+    kp(A.length,'Equipos'+(sd?` · ${sd} sin estado`:''),'var(--purple)');
+
+  // selector de fincas (se completa una sola vez, manteniendo la elegida)
+  const fincas=_agFincas(), fSel=S?S.value:'';
+  if(S){ S.innerHTML='<option value="">Todas las fincas</option>'+fincas.map(f=>`<option${f===fSel?' selected':''}>${_esc(f)}</option>`).join(''); }
+  const dotC={ok:'var(--green)',alert:'var(--amber)',bad:'var(--red)','':'var(--txt3)'};
+  F.innerHTML=fincas.map(f=>{
+    const E=A.filter(v=>(v.finca||'SIN FINCA')===f), conE=E.filter(v=>v.st), b=n(E,'bad'), a=n(E,'alert');
+    const pct=conE.length?Math.round((conE.length-b)/conE.length*100):null;
+    const ord={bad:0,alert:1,'':2,ok:3};
+    return `<div class="ag-finca${f===fSel?' on':''}" onclick="agElegirFinca('${_esc(f).replace(/'/g,"\\'")}')" title="Filtrar el listado por esta finca">
+      <div class="fn">${_esc(f)}</div>
+      <div class="fp" style="color:${pct===null?'var(--txt3)':dispColor(pct)}">${pct===null?'—':pct+'%'}</div>
+      <div class="fs">${E.length} ${E.length===1?'equipo':'equipos'}${b?` · <span style="color:var(--red)">${b} fuera</span>`:''}${a?` · <span style="color:var(--amber)">${a} alerta</span>`:''}</div>
+      <div class="ag-dots">${E.slice().sort((x,y)=>ord[x.st]-ord[y.st]).map(v=>`<span class="ag-dot" style="background:${dotC[v.st]}" title="${_esc(_agNombre(v))}"></span>`).join('')}</div>
+    </div>`;
+  }).join('');
+
+  const q=_pvNorm((document.getElementById('ag-buscar')||{}).value||'');
+  const ordEst={bad:0,alert:1,'':2,ok:3};
+  const lista=A.filter(v=>agFiltroAct==='todos'||v.st===agFiltroAct)
+    .filter(v=>!fSel||(v.finca||'SIN FINCA')===fSel)
+    .filter(v=>!q||_pvNorm([v.finca,v.codigo,v.equipo,v.marca,v.modelo,v.obs,v.motivo,v.situacion,v.pedido].join(' ')).includes(q))
+    .sort((a,b)=>ordEst[a.st]-ordEst[b.st]||fincas.indexOf(a.finca||'SIN FINCA')-fincas.indexOf(b.finca||'SIN FINCA')||a.id-b.id);
+  const estLbl={ok:['DISPONIBLE','p-g'],alert:['ALERTA','p-a'],bad:['FUERA DE USO','p-r'],'':['SIN ESTADO','p-n']};
+  const sub=(t,c)=>`<div style="font-size:10px;margin-top:2px;color:${c||'var(--txt3)'}">${t}</div>`;
+  const nada='<span class="obs-none">—</span>';
+  L.innerHTML=lista.length?lista.map(v=>{
+    const [el,ec]=estLbl[v.st];
+    let hs=nada;
+    if(v.hs!==null||v.prox!==null){
+      hs=`<div class="umodel" style="color:var(--txt1)">${v.hs!==null?v.hs.toLocaleString('es-AR')+' hs':'— hs'}</div>`;
+      if(v.prox!==null){ const f=v.hs!==null?v.prox-v.hs:null;
+        hs+=sub('service: '+v.prox.toLocaleString('es-AR')+' hs'+(f===null?'':f<=0?' · vencido':' · faltan '+f.toLocaleString('es-AR')), f===null?null:f<=0?'var(--red)':f<=AG_HS_AVISO?'var(--amber)':'var(--green)'); }
+    }
+    let par=nada;
+    if(v.st==='bad'||v.desde||v.motivo||v.situacion){
+      const d=v.desde?-_pvDias(v.desde):null;
+      par=(d!==null?`<div class="umodel" style="color:var(--red)">${d<=0?'desde hoy':d+' '+(d===1?'día':'días')}</div>`+sub('desde '+v.desde.toLocaleDateString('es-AR')):(v.st==='bad'?sub('sin fecha de parada','var(--amber)'):''))
+        +(v.motivo?sub('Motivo: <b style="color:var(--txt2)">'+_esc(v.motivo)+'</b>'):'')
+        +(v.situacion?sub('Situación: <b style="color:var(--txt2)">'+_esc(v.situacion)+'</b>'):'');
+    }
+    return `<tr>
+      <td><span class="stag">${_esc(v.finca)||'—'}</span></td>
+      <td><div class="uname">${_esc(_agNombre(v))}</div>${sub([v.equipo,v.codigo].filter(Boolean).map(_esc).join(' · '))}</td>
+      <td><span class="pill ${ec}">${el}</span></td>
+      <td>${hs}</td><td>${par}</td>
+      <td class="obs">${v.obs?_esc(v.obs).replace(/\n/g,'<br>'):'<span class="obs-none">Sin observaciones</span>'}${v.pedido?`<div style="font-size:10px;color:var(--cyan);margin-top:4px">📦 Pedido N° ${_esc(v.pedido)}</div>`:''}</td></tr>`;
+  }).join(''):'<tr><td colspan="6" class="no-data">No hay equipos con ese filtro.</td></tr>';
 }
 
 function renderHomeCards(){
