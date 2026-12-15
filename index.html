@@ -1788,8 +1788,10 @@ const SHEET_NAMES = {
   otProveedores:          'OT PROVEEDORES', // nombre exacto de tu hoja en el Sheet
 };
 
+// Planilla vieja "SERVICE'S" (solo se usa para los checklists de palas y autoelevadores)
 const SERVICES_SHEET_ID = '1JBqizva8iWP_FF_XpBlr3aAGrz3-JaXOwNiuPuybcxg';
-const SERVICES_GID = '0';
+// La tabla de services ahora se lee de la hoja SERVICE'S de RODADOS (horómetros automáticos)
+const SERVICES_GID = '888466240';
 
 const SHEET_GIDS = {
   'DISPONIBILIDAD':               '1062321742',
@@ -1906,7 +1908,7 @@ async function loadAllData() {
 
     try { G.costos = parseCostos(await fetchSheet(SHEET_NAMES.costos)); } catch(e) { G.costos = []; console.warn('COSTOS:', e); }
     try { G.viajes = parseViajes(await fetchSheet(SHEET_NAMES.viajes)); } catch(e) { G.viajes = []; console.warn('VIAJES:', e); }
-    try { G.services = parseServices(await fetchExternalSheet(SERVICES_SHEET_ID, SERVICES_GID)); } catch(e) { G.services = []; console.warn('SERVICES:', e); }
+    try { G.services = parseServices(await fetchExternalSheet(getSheetId(), SERVICES_GID)); } catch(e) { G.services = []; console.warn('SERVICES:', e); }
     try { G.checklistPalas = parseChecklist(await fetchExternalSheet(SERVICES_SHEET_ID, '1743129799'), 'PALA'); } catch(e) { G.checklistPalas = []; console.warn('CHK PALAS:', e); }
     try { G.checklistAut   = parseChecklist(await fetchExternalSheet(SERVICES_SHEET_ID, '1958650087'), 'AUTOELEVADOR'); } catch(e) { G.checklistAut = []; console.warn('CHK AUT:', e); }
     try { G.pedidos = parsePedidos(await fetchSheet(SHEET_NAMES.pedidos)); } catch(e) { G.pedidos = []; console.warn('PEDIDOS:', e); }
@@ -2093,6 +2095,19 @@ const SERVICES_UNIDADES_KM = [
   'IVECO STRALIS',
 ];
 
+// Convierte "36,358.00", "36.358,5", "10717.4" o "-18,744.00" a número.
+function srvNum_(v) {
+  let t = String(v==null?'':v).trim().replace(/\s/g,'').replace(/[^0-9.,\-]/g,'');
+  if (!t) return 0;
+  const c = t.lastIndexOf(','), d = t.lastIndexOf('.');
+  if (c>=0 && d>=0) t = c>d ? t.replace(/\./g,'').replace(',','.') : t.replace(/,/g,'');
+  else if (c>=0) t = /,\d{1,2}$/.test(t) && (t.match(/,/g)||[]).length===1 ? t.replace(',','.') : t.replace(/,/g,'');
+  else if ((t.match(/\./g)||[]).length>1) t = t.replace(/\./g,'');
+  return parseFloat(t)||0;
+}
+
+function srvFmt_(n){ return n ? n.toLocaleString('es-AR',{maximumFractionDigits:1}) : ''; }
+
 function parseServices(rows) {
   if (!rows.length) return [];
   let hdrIdx = rows.findIndex(r=>r.some(c=>/MAQUINA|MÁQUINA|EQUIPO/i.test(c)));
@@ -2102,7 +2117,7 @@ function parseServices(rows) {
   const iMod  = headers.findIndex(h=>/MODELO/.test(h));
   const iSect = headers.findIndex(h=>/SECTOR/.test(h));
   const iProp = headers.findIndex(h=>/PROPIO|TERCERO/.test(h));
-  const iHAct = headers.findIndex(h=>/HOROMETRO ACTUAL|HORÓMETRO ACTUAL/.test(h));
+  const iHAct = headers.findIndex(h=>!/ULTIMA|ÚLTIMA/.test(h) && /(HOROMETRO|HORÓMETRO|ODOMETRO|ODÓMETRO)[^]*ACTUAL/.test(h));
   const iHAnt = headers.findIndex(h=>/SERVICE ANTERIOR/.test(h));
   const iHProx= headers.findIndex(h=>/SERVICE PROXIMO|SERVICE PRÓXIMO/.test(h));
   const iHRest= headers.findIndex(h=>/HORAS RESTANTES/.test(h));
@@ -2123,17 +2138,24 @@ function parseServices(rows) {
     const tipoMedicion = esKm ? 'ODOMETRO' : 'HOROMETRO';
     const unidad = esKm ? 'km' : 'hs';
 
-    const hActNum  = parseFloat((r[iHAct>=0?iHAct:4]||'0').replace(',','.').replace(/[^0-9.\-]/g,''))||0;
-    const hAntNum  = parseFloat((r[iHAnt>=0?iHAnt:5]||'0').replace(',','.').replace(/[^0-9.\-]/g,''))||0;
-    const hProxNum = parseFloat((r[iHProx>=0?iHProx:6]||'0').replace(',','.').replace(/[^0-9.\-]/g,''))||0;
-    const hRest=parseFloat((r[iHRest>=0?iHRest:7]||'0').replace(',','.').replace(/[^0-9.\-]/g,''))||0;
+    const hActNum  = srvNum_(r[iHAct>=0?iHAct:4]);
+    const hAntNum  = srvNum_(r[iHAnt>=0?iHAnt:5]);
+    const hProxNum = srvNum_(r[iHProx>=0?iHProx:6]);
+    const hRest    = Math.round(srvNum_(r[iHRest>=0?iHRest:7])*10)/10;
 
     // Intervalo real del service (próximo - anterior). Si no se puede calcular, se usa un valor típico.
     const intervaloCalc = hProxNum - hAntNum;
     const intervalo = intervaloCalc > 0 ? intervaloCalc : (esKm ? 13000 : 300);
 
     let alertLevel='ok';
-    if (esKm) {
+    // 1) Si la hoja ya trae ESTADO (fórmula de SERVICE'S), se respeta tal cual.
+    const estTxt = (r[iEst>=0?iEst:8]||'').trim().toUpperCase();
+    if (/URGENTE/.test(estTxt)) alertLevel='urgente';
+    else if (/ALERTA/.test(estTxt)) alertLevel='alerta';
+    else if (/PLANIFICAR/.test(estTxt)) alertLevel='planificar';
+    else if (/OK/.test(estTxt)) alertLevel='ok';
+    // 2) Si no hay ESTADO, se calcula como antes.
+    else if (esKm) {
       // Para unidades por kilómetro los umbrales se calculan como % del intervalo de service,
       // porque un valor fijo como "50" no tiene sentido en una escala de miles de km.
       if (hRest < intervalo*0.05) alertLevel='urgente';
@@ -2146,7 +2168,7 @@ function parseServices(rows) {
       else if (hRest<=150) alertLevel='planificar';
     }
 
-    services.push({ maq, modelo:(r[iMod>=0?iMod:1]||'').trim(), sector:(r[iSect>=0?iSect:2]||'').trim(), prop:(r[iProp>=0?iProp:3]||'').trim(), hAct:(r[iHAct>=0?iHAct:4]||'').trim(), hAnt:(r[iHAnt>=0?iHAnt:5]||'').trim(), hProx:(r[iHProx>=0?iHProx:6]||'').trim(), hRest, estado:(r[iEst>=0?iEst:8]||'').trim(), fecha:(r[iFecha>=0?iFecha:9]||'').trim(), actuali:(r[iAct>=0?iAct:10]||'').trim(), alertLevel, tipoMedicion, unidad, intervalo });
+    services.push({ maq, modelo:(r[iMod>=0?iMod:1]||'').trim(), sector:(r[iSect>=0?iSect:2]||'').trim(), prop:(r[iProp>=0?iProp:3]||'').trim(), hAct:srvFmt_(hActNum), hAnt:srvFmt_(hAntNum), hProx:srvFmt_(hProxNum), hRest, estado:(r[iEst>=0?iEst:8]||'').trim(), fecha:iFecha>=0?(r[iFecha]||'').trim():'', actuali:(r[iAct>=0?iAct:9]||'').trim(), alertLevel, tipoMedicion, unidad, intervalo });
   }
   return services;
 }
@@ -2755,9 +2777,9 @@ function renderServicesPage() {
   const alerta=G.services.filter(s=>s.alertLevel==='alerta').length;
   const planificar=G.services.filter(s=>s.alertLevel==='planificar').length;
   const ok=G.services.filter(s=>s.alertLevel==='ok').length;
-  const hrsP=total>0?Math.round(G.services.reduce((a,s)=>a+s.hRest,0)/total):0;
+  const srvHs=G.services.filter(s=>s.unidad!=='km');const hrsP=srvHs.length?Math.round(srvHs.reduce((a,s)=>a+s.hRest,0)/srvHs.length):0;
   const kpi=document.getElementById('kpi-services');
-  if(kpi)kpi.innerHTML=kpiCard('TOTAL UNIDADES',total,'Con plan de service','kc-b')+kpiCard('OK — AL DÍA',ok,'&gt;150 hs restantes','kc-g')+kpiCard('PLANIFICAR',planificar,'76-150 hs restantes','kc-a')+kpiCard('ALERTA',alerta,'50-75 hs restantes','kc-r')+kpiCard('URGENTE',urgente,'&lt;50 hs restantes','kc-r')+kpiCard('HS PROM. RESTANTES',hrsP,'Promedio flota','kc-c');
+  if(kpi)kpi.innerHTML=kpiCard('TOTAL UNIDADES',total,'Con plan de service','kc-b')+kpiCard('OK — AL DÍA',ok,'&gt;150 hs · &gt;2.000 km','kc-g')+kpiCard('PLANIFICAR',planificar,'76-150 hs · 1.001-2.000 km','kc-a')+kpiCard('ALERTA',alerta,'50-75 hs · 500-1.000 km','kc-r')+kpiCard('URGENTE',urgente,'&lt;50 hs · &lt;500 km','kc-r')+kpiCard('HS PROM. RESTANTES',hrsP,'Promedio máquinas (hs)','kc-c');
   renderServicesTable();
   buildChartSrvEstado();
   buildChartSrvHoras();
@@ -2774,7 +2796,7 @@ function renderServicesTable() {
     const unidad = s.unidad || 'hs'; // fallback por compatibilidad si algún registro no trae unidad
     const intervalo = s.intervalo || 300;
     const pct=s.hRest>0?Math.min(Math.round(s.hRest/intervalo*100),100):0;
-    return`<tr><td><div class="uname">${s.maq}</div></td><td><div class="umodel">${s.modelo||'—'}</div></td><td><span class="stag">${s.sector||'—'}</span></td><td style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt2)">${s.prop||'—'}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan)">${s.hAct||'—'} ${unidad}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2)">${s.hAnt||'—'} ${unidad}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2)">${s.hProx||'—'} ${unidad}</td><td><span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:${a.color}">${s.hRest>0?s.hRest:'⚠️ '+Math.abs(s.hRest)} ${unidad}</span><div style="margin-top:3px;height:3px;background:var(--border);border-radius:2px;width:80px"><div style="height:100%;background:${a.color};width:${pct}%;border-radius:2px"></div></div></td><td><span class="pill ${a.cls}">${a.lbl}</span></td><td style="font-size:10px;color:var(--txt2)">${s.fecha||'—'}</td><td style="font-size:9px;color:var(--txt3)">${s.actuali||'—'}</td></tr>`;
+    return`<tr><td><div class="uname">${s.maq}</div></td><td><div class="umodel">${s.modelo||'—'}</div></td><td><span class="stag">${s.sector||'—'}</span></td><td style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--txt2)">${s.prop||'—'}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--cyan)">${s.hAct||'—'} ${unidad}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2)">${s.hAnt||'—'} ${unidad}</td><td style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--txt2)">${s.hProx||'—'} ${unidad}</td><td><span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:${a.color}">${s.hRest>0?srvFmt_(s.hRest):'⚠️ '+srvFmt_(Math.abs(s.hRest))} ${unidad}</span><div style="margin-top:3px;height:3px;background:var(--border);border-radius:2px;width:80px"><div style="height:100%;background:${a.color};width:${pct}%;border-radius:2px"></div></div></td><td><span class="pill ${a.cls}">${a.lbl}</span></td><td style="font-size:10px;color:var(--txt2)">${s.fecha||'—'}</td><td style="font-size:9px;color:var(--txt3)">${s.actuali||'—'}</td></tr>`;
   }).join('');
 }
 
@@ -4140,12 +4162,12 @@ function buildChartSrvEstado(){
   const el=document.getElementById('ch-srv-estado');if(!el)return;
   if(G.charts['ch-srv-estado'])try{G.charts['ch-srv-estado'].destroy();}catch{}
   const u=G.services.filter(s=>s.alertLevel==='urgente').length,a=G.services.filter(s=>s.alertLevel==='alerta').length,p=G.services.filter(s=>s.alertLevel==='planificar').length,ok=G.services.filter(s=>s.alertLevel==='ok').length;
-  G.charts['ch-srv-estado']=new Chart(el,{type:'doughnut',data:{labels:['OK (>150hs)','Planificar (75-150hs)','Alerta (50-75hs)','Urgente (<50hs)'],datasets:[{data:[ok,p,a,u],backgroundColor:[C.green,C.amber,C.orange,C.red],borderColor:'#0b1118',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:pluginDef}});
+  G.charts['ch-srv-estado']=new Chart(el,{type:'doughnut',data:{labels:['OK','Planificar','Alerta','Urgente'],datasets:[{data:[ok,p,a,u],backgroundColor:[C.green,C.amber,C.orange,C.red],borderColor:'#0b1118',borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'60%',plugins:pluginDef}});
 }
 function buildChartSrvHoras(){
   const el=document.getElementById('ch-srv-horas');if(!el)return;
   if(G.charts['ch-srv-horas'])try{G.charts['ch-srv-horas'].destroy();}catch{}
-  const sorted=[...G.services].sort((a,b)=>a.hRest-b.hRest).slice(0,10);
+  const sorted=[...G.services].filter(s=>s.unidad!=='km').sort((a,b)=>a.hRest-b.hRest).slice(0,10);
   G.charts['ch-srv-horas']=new Chart(el,{type:'bar',data:{labels:sorted.map(s=>s.maq.length>12?s.maq.substring(0,12)+'…':s.maq),datasets:[{label:'Horas restantes',data:sorted.map(s=>s.hRest),backgroundColor:sorted.map(s=>s.hRest<0?C.red:s.hRest<=50?C.amber:C.green),borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',scales:{...scalesDef,x:{...scalesDef.x,ticks:{...scalesDef.x.ticks,callback:v=>v+' hs'}}},plugins:{...pluginDef,legend:{display:false}}}});
 }
 
