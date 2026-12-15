@@ -1917,7 +1917,13 @@ async function loadAllData() {
 
     try { G.dispHist = parseDispHist(await fetchSheetByName('HISTORIAL DISPONIBILIDAD')); } catch(e) { G.dispHist = []; console.warn('HIST DISP:', e); }
     try { G.part = parseParticulares(await fetchSheetByName('VEHICULOS PARTICULARES')); } catch(e) { G.part = null; console.warn('VEHICULOS PARTICULARES:', e); }
-    try { G.agro = parseAgro(await fetchSheetByName('FLOTA AGRICOLA')); } catch(e) { G.agro = null; console.warn('FLOTA AGRICOLA:', e); }
+    try {
+      // Se lee por gid (export CSV): gviz por nombre a veces junta filas en el encabezado y la hoja no se reconoce.
+      G.agro = parseAgro(await fetchExternalSheet(getSheetId(), AG_GID));
+      if (!G.agro) G.agro = parseAgro(await fetchSheetByName('FLOTA AGRICOLA'));
+    } catch(e) {
+      try { G.agro = parseAgro(await fetchSheetByName('FLOTA AGRICOLA')); } catch(e2) { G.agro = null; console.warn('FLOTA AGRICOLA:', e, e2); }
+    }
 
     G.informes = buildInformes();
     G.ultimaCarga = new Date();
@@ -4536,6 +4542,7 @@ function renderPartPage(){
 // ═══════════════════════════════════════════════════════
 //  FLOTA AGRÍCOLA (hoja FLOTA AGRICOLA)
 // ═══════════════════════════════════════════════════════
+const AG_GID = '803955941';     // gid de la hoja FLOTA AGRICOLA en RODADOS
 const AG_HS_AVISO = 50;          // aviso de service cuando faltan estas horas o menos
 let agFiltroAct = 'todos';
 function parseAgro(rows){
