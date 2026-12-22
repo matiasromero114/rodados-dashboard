@@ -1,5 +1,5 @@
 // Guarda la app en el celular para que abra sin señal
-const V = 'mp-app-v1';
+const V = 'mp-app-v2';
 const FILES = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest', 'logo.png', 'strip.png', 'fondo.jpg', 'icono-192.png', 'icono-512.png', 'apple-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
