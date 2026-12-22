@@ -1,6 +1,6 @@
 /* App de Mantenimiento · Grupo MP */
 (() => {
-const API = (new URLSearchParams(location.search).get('api')) || localStorage.getItem('mp_api') || (window.MP_CONFIG && window.MP_CONFIG.api) || '';
+const API = (new URLSearchParams(location.search).get('api')) || localStorage.getItem('mp_api') || (window.MP_CONFIG && window.MP_CONFIG.api) || 'https://script.google.com/macros/s/AKfycbyXbZMawO4I1aMrxl_ByJW3HcaNV32NXnTyVOHFXkvaEvsRcTr6cdaz2qr9sET6RAn6/exec';
 if (new URLSearchParams(location.search).get('api')) localStorage.setItem('mp_api', API);
 
 const $ = id => document.getElementById(id);
