@@ -25,7 +25,11 @@ const TABS = {
 };
 const EST_TXT = {'NUEVO': 'Esperando revisión', 'OT ABIERTA': 'En reparación', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
 
-const blank = () => ({eq: null, qr: false, falla: '', parado: '', txt: '', fotos: []});
+const blank = () => ({eq: null, qr: false, falla: '', parado: '', txt: '', fotos: [], lec: ''});
+const nf = n => Number(n).toLocaleString('es-AR', {maximumFractionDigits: 1});
+const unidad = e => e && e.med === 'Km' ? 'km' : 'hs';
+const lecLabel = e => e && e.med === 'Km' ? 'Kilometraje actual (km)' : 'Horómetro actual (hs)';
+const lecHint = e => e && e.lec ? `<div class="note" style="margin-top:4px">Último en la planilla: ${nf(e.lec)} ${unidad(e)}${e.lecF ? ' · ' + fmtD(e.lecF) : ''}</div>` : '';
 const S = {
   ses: ld('mp_ses', null), data: ld('mp_data', {equipos: [], mecanicos: [], avisos: []}), usuarios: ld('mp_usu', []),
   cola: [], tab: '', sel: null, filter: 'NUEVO', draft: blank(), q: '', recent: ld('mp_recent', null),
@@ -70,7 +74,7 @@ async function sync() {
       if (j.auth === false) { salir('Tu PIN cambió. Volvé a ingresar.'); return; }
       if (!j.ok) { it.error = j.error; }
       await colaDel(it.cid);
-      if (!j.ok) toast('No se pudo enviar: ' + j.error);
+      if (!j.ok) toast('No se pudo enviar: ' + j.error); else if (j.msg) toast(j.msg);
     }
     S.cola = await colaAll();
     const j = await api({a: 'datos', u: S.ses.u, p: S.ses.p});
@@ -175,6 +179,7 @@ ${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Últ
 <div id="eqlist">${eqList()}</div>`}
 <label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
 <label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con alerta</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
+${e && e.med ? `<label for="f-lec">${lecLabel(e)} <span class="note">(opcional)</span></label><input id="f-lec" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero" value="${esc(d.lec)}">${lecHint(e)}` : ''}
 <label for="f-txt">Descripción de la falla</label><textarea id="f-txt" placeholder="Ej.: pérdida de aceite debajo del motor">${esc(d.txt)}</textarea>
 <label>Fotos (opcional, hasta 3)</label>
 <div class="photos">${d.fotos.map((u, i) => `<div class="ph"><img alt="Foto ${i + 1}" src="${u}"><button type="button" data-delf="${i}" aria-label="Quitar foto">✕</button></div>`).join('')}${d.fotos.length < 3 ? '<label class="addph" style="margin:0">+ Foto<input type="file" accept="image/*" data-foto="draft" hidden></label>' : ''}</div>
@@ -226,7 +231,7 @@ hechas(L) {
 function gestion(a) {
   const e = eqById(a.eqId) || {};
   const mecs = (S.data.mecanicos || []).slice().sort((x, y) => ((y.area === e.area) - (x.area === e.area)));
-  const g = S.gdraft && S.gdraft.id === a.id ? S.gdraft : (S.gdraft = {id: a.id, crit: a.parado ? 'A' : '', dec: DEC[0], mec: mecs[0] ? mecs[0].n : '', obj: ''});
+  const g = S.gdraft && S.gdraft.id === a.id ? S.gdraft : (S.gdraft = {id: a.id, crit: a.parado ? 'A' : '', estHoja: a.parado ? 'fuera' : 'sin', dec: DEC[0], mec: mecs[0] ? mecs[0].n : '', obj: ''});
   if (!g.obj) { const d = new Date(); d.setDate(d.getDate() + ({A: 0, B: 2, C: 7}[g.crit] ?? 2)); g.obj = isoDay(d); }
   return `<button class="back" type="button" data-back>← Bandeja</button>
 <div class="card"><div class="k"><span class="id">${esc(a.id)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)}${a.parado ? ' · <b style="color:var(--a)">equipo parado</b>' : ''} · ${esc(a.por)} · ${fmt(a.t)}</div><p style="margin:8px 0 0;white-space:pre-wrap">${esc(a.txt || '(sin comentario)')}</p>${a.fotos ? `<div class="meta" style="margin-top:6px">${fotosLinks(a.fotos)}</div>` : ''}</div>
@@ -235,21 +240,23 @@ ${a.pend ? '<p class="meta">Este aviso todavía no llegó al servidor.</p>' : `
 <label for="g-dec">Decisión</label><select id="g-dec">${DEC.map(o => `<option ${o === g.dec ? 'selected' : ''}>${o}</option>`).join('')}</select>
 <label for="g-mec">Mecánico responsable</label><select id="g-mec">${mecs.map(m => `<option ${m.n === g.mec ? 'selected' : ''} value="${esc(m.n)}">${esc(m.n)} · ${esc(m.area)}</option>`).join('')}</select>
 <label for="g-obj">Fecha objetivo</label><input id="g-obj" type="date" value="${g.obj}">
+<label>Estado del equipo en la planilla</label><div class="chips">${[['sin', 'Sin cambios'], ['alerta', 'En alerta'], ['fuera', 'Fuera de uso']].map(([k, t]) => `<button type="button" data-esth="${k}" aria-pressed="${g.estHoja === k}">${t}</button>`).join('')}</div>${e.est ? `<div class="note" style="margin-top:6px">Hoy figura: <b>${esc(e.est)}</b></div>` : ''}
 <button class="go" type="button" id="mkot">${g.dec === 'Descartar' ? 'Descartar aviso' : 'Crear OT'}</button>`}`;
 }
 
 function cerrar(a, back) {
-  const c = S.cierre.id === a.id ? S.cierre : (S.cierre = {id: a.id, fotos: [], trab: '', horas: '', pers: '1', rep: '', hor: '', est: 'Operativo'});
+  const c = S.cierre.id === a.id ? S.cierre : (S.cierre = {id: a.id, fotos: [], act: true, trab: '', horas: '', pers: '1', rep: '', hor: '', est: 'Operativo'});
   return `<button class="back" type="button" data-back>← ${back}</button>
 <div class="card"><div class="k"><span class="id">${esc(a.ot)} · ${esc(a.id)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)} · avisó ${esc(a.por)} el ${fmt(a.t)}</div><p style="margin:6px 0 0;white-space:pre-wrap">${esc(a.txt)}</p>${a.fotos ? `<div class="meta" style="margin-top:6px">${fotosLinks(a.fotos)}</div>` : ''}</div>
 <div class="h3" style="margin-top:14px">Cerrar la OT</div>
 <label for="c-trab">Trabajo realizado</label><textarea id="c-trab" data-c="trab" placeholder="Qué se hizo">${esc(c.trab)}</textarea>
 <div class="two"><div><label for="c-h">Horas de trabajo</label><input id="c-h" data-c="horas" type="number" inputmode="decimal" step="0.5" min="0" value="${esc(c.horas)}"></div><div><label for="c-p">Personas</label><input id="c-p" data-c="pers" type="number" inputmode="numeric" min="1" value="${esc(c.pers)}"></div></div>
 <label for="c-rep">Repuestos y N° de pedido</label><input id="c-rep" data-c="rep" placeholder="Ej.: lámpara 24V · PC 8593" value="${esc(c.rep)}">
-<label for="c-hor">Horómetro o km</label><input id="c-hor" data-c="hor" inputmode="numeric" placeholder="Lectura actual" value="${esc(c.hor)}">
+<label for="c-hor">${lecLabel(eqById(a.eqId))}</label><input id="c-hor" data-c="hor" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero" value="${esc(c.hor)}">${lecHint(eqById(a.eqId))}
 <label>Fotos del trabajo (hasta 3)</label>
 <div class="photos">${c.fotos.map((u, i) => `<div class="ph"><img alt="Foto ${i + 1}" src="${u}"><button type="button" data-delc="${i}" aria-label="Quitar foto">✕</button></div>`).join('')}${c.fotos.length < 3 ? '<label class="addph" style="margin:0">+ Foto<input type="file" accept="image/*" data-foto="cierre" hidden></label>' : ''}</div>
 <label for="c-est">¿Cómo queda el equipo?</label><select id="c-est" data-c="est">${['Operativo', 'Operativo con observación', 'Sigue parado'].map(o => `<option ${o === c.est ? 'selected' : ''}>${o}</option>`).join('')}</select>
+<label style="display:flex;gap:10px;align-items:center;font-weight:500;margin-top:12px"><input type="checkbox" id="c-act" style="width:22px;min-height:22px;height:22px" ${c.act ? 'checked' : ''}> Actualizar el estado del equipo en la planilla</label>
 <button class="go" type="button" id="close">Cerrar OT</button>`;
 }
 
@@ -264,7 +271,8 @@ ${a.fotos ? `<dt>Fotos aviso</dt><dd>${fotosLinks(a.fotos)}</dd>` : ''}
 ${a.crit ? `<dt>Criticidad</dt><dd>${CRIT[a.crit] || esc(a.crit)}</dd>` : ''}${a.dec ? `<dt>Decisión</dt><dd>${esc(a.dec)}${a.ges ? ' · ' + esc(a.ges) + ' · ' + fmt(a.tOt) : ''}</dd>` : ''}
 ${a.mec ? `<dt>Mecánico</dt><dd>${esc(a.mec)}${a.obj ? ' · para el ' + fmtD(a.obj) : ''}</dd>` : ''}
 ${cerrada ? `<dt>Trabajo</dt><dd>${esc(a.trab)}</dd><dt>Tiempo</dt><dd>${esc(a.horas || '—')} h · ${esc(a.pers || 1)} persona${+a.pers > 1 ? 's' : ''}</dd><dt>Repuestos</dt><dd>${esc(a.rep || '—')}</dd><dt>Horómetro / km</dt><dd>${esc(a.hor || '—')}</dd><dt>Estado final</dt><dd>${esc(a.estFin)}</dd><dt>Cierre</dt><dd>${esc(a.cerro)} · ${fmt(a.tCierre)}</dd>${a.fotosC ? `<dt>Fotos trabajo</dt><dd>${fotosLinks(a.fotosC)}</dd>` : ''}` : ''}</dl></div>
-${cerrada ? '<button class="ghost noprint" type="button" id="print">Imprimir o guardar PDF</button>' : ''}
+${cerrada && a.pdf ? `<a class="go noprint" style="display:block;text-align:center;text-decoration:none" href="${esc(a.pdf)}" target="_blank" rel="noopener">Ver PDF de la OT</a>` : ''}
+${cerrada ? '<button class="ghost noprint" type="button" id="print">Imprimir esta pantalla</button>' : ''}
 ${role() === 'ges' && a.est === 'OT ABIERTA' && !a.pend ? '<button class="go noprint" type="button" id="gclose">Cerrar esta OT (proveedor externo u otro)</button>' : ''}`;
 }
 
@@ -306,6 +314,7 @@ let tt;
 function toast(m) { S.msg = m; chrome(); clearTimeout(tt); tt = setTimeout(() => { S.msg = ''; chrome(); }, 5000); }
 function keep() {
   const t = $('f-txt'); if (t) S.draft.txt = t.value;
+  const lq = $('f-lec'); if (lq) S.draft.lec = lq.value;
   const g = S.gdraft; if (g && $('g-dec')) { g.dec = $('g-dec').value; g.mec = $('g-mec') ? $('g-mec').value : ''; g.obj = $('g-obj').value; }
 }
 function salir(m) { S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
@@ -339,6 +348,7 @@ document.addEventListener('click', async e => {
   if (d.f) { S.filter = d.f; return draw(); }
   if (d.sel) { S.sel = d.sel; S.cerrando = false; return draw(); }
   if ('back' in d) { keep(); S.sel = null; S.cerrando = false; return draw(); }
+  if (d.esth) { keep(); S.gdraft.estHoja = d.esth; return draw(true); }
   if (d.crit) { keep(); S.gdraft.crit = d.crit; const dd = new Date(); dd.setDate(dd.getDate() + {A: 0, B: 2, C: 7}[d.crit]); S.gdraft.obj = isoDay(dd); return draw(true); }
   if (t.id === 'print') return window.print();
   if (t.id === 'gclose') { S.cerrando = true; return draw(); }
@@ -347,7 +357,7 @@ document.addEventListener('click', async e => {
     if (!eq) return toast('Elegí el equipo: escaneá el QR o buscalo en la lista.');
     if (!dr.falla || !dr.parado) return toast('Marcá el tipo de falla y si el equipo puede seguir trabajando.');
     t.disabled = true;
-    const it = await encolar('aviso', {eqId: eq.id, eq: eq.n, falla: dr.falla, parado: dr.parado === 'si', txt: dr.txt.trim(), fotos: dr.fotos, t: Date.now()});
+    const it = await encolar('aviso', {eqId: eq.id, eq: eq.n, falla: dr.falla, parado: dr.parado === 'si', txt: dr.txt.trim(), lec: dr.lec, fotos: dr.fotos, t: Date.now()});
     S.recent = eq.id; sv('mp_recent', eq.id); S.draft = blank();
     $('view').innerHTML = `<div class="ok"><b>Aviso cargado</b><p>${S.online ? 'Se está enviando a Mantenimiento' + (dr.parado === 'si' ? ' como urgente' : '') + '.' : 'No hay señal: quedó guardado en el celular y se envía solo cuando vuelva la conexión.'}</p></div><button class="ghost" type="button" data-tab="${role() === 'rep' ? 'mios' : TABS[role()][0][0]}">Ver mis avisos</button><button class="go" type="button" data-tab="nuevo">Cargar otro aviso</button>`;
     return;
@@ -356,14 +366,14 @@ document.addEventListener('click', async e => {
     keep(); const g = S.gdraft;
     if (!g.crit) return toast('Elegí la criticidad.');
     if (g.dec !== 'Descartar' && !g.mec) return toast('Elegí el mecánico.');
-    await encolar('gestionar', {id: g.id, crit: g.crit, dec: g.dec, mec: g.mec, obj: g.obj});
+    await encolar('gestionar', {id: g.id, crit: g.crit, dec: g.dec, mec: g.mec, obj: g.obj, estHoja: g.estHoja});
     S.gdraft = null; S.sel = null; toast(g.dec === 'Descartar' ? 'Aviso descartado.' : 'OT creada y asignada a ' + g.mec + '.'); return draw();
   }
   if (t.id === 'close') {
     const c = S.cierre; document.querySelectorAll('[data-c]').forEach(i => c[i.dataset.c] = i.value);
     if (!c.trab.trim()) return toast('Contá qué trabajo se hizo.');
     if (!(+c.horas > 0)) return toast('Poné las horas de trabajo.');
-    await encolar('cerrar', {id: c.id, trab: c.trab.trim(), horas: c.horas, pers: c.pers, rep: c.rep, hor: c.hor, est: c.est, fotos: c.fotos, t: Date.now()});
+    await encolar('cerrar', {id: c.id, trab: c.trab.trim(), horas: c.horas, pers: c.pers, rep: c.rep, hor: c.hor, est: c.est, actHoja: !!($('c-act') ? $('c-act').checked : c.act), fotos: c.fotos, t: Date.now()});
     S.cierre = {fotos: []}; S.sel = null; S.cerrando = false; toast('OT cerrada.'); return draw();
   }
 });
@@ -372,6 +382,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'c-act' && S.cierre) { S.cierre.act = e.target.checked; return; }
   const f = e.target.dataset && e.target.dataset.foto; if (!f || !e.target.files[0]) return;
   keep();
   try { const u = await achicar(e.target.files[0]); (f === 'draft' ? S.draft.fotos : S.cierre.fotos).push(u); } catch (x) { toast('No pude leer esa foto.'); }
