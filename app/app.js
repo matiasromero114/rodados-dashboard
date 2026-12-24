@@ -147,7 +147,9 @@ ${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}
 
 const pill = a => a.pend ? '<span class="pill pQ">Sin enviar</span>' : a.est === 'CERRADA' ? '<span class="pill pS">Cerrada</span>' : a.est === 'DESCARTADO' ? '<span class="pill pS">Descartado</span>' : a.crit ? `<span class="pill p${a.crit}">${a.crit}</span>` : (a.parado ? '<span class="pill pP">Parado</span>' : '<span class="pill pS">Nuevo</span>');
 const fotosLinks = s => String(s || '').split('\n').filter(Boolean).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Foto ${i + 1}</a>`).join(' · ');
-const grupos = () => { const m = new Map(); for (const e of S.data.equipos || []) { if (!m.has(e.g)) m.set(e.g, []); m.get(e.g).push(e); } return [...m]; };
+// Cada usuario ve la flota de su área (Industrial / Agrícola); Gestión y "Todas" ven todo.
+const misEquipos = () => { const ar = norm(me() && me().area); const l = S.data.equipos || []; return !ar || ar === 'todas' ? l : l.filter(e => norm(e.area) === ar); };
+const grupos = () => { const m = new Map(); for (const e of misEquipos()) { if (!m.has(e.g)) m.set(e.g, []); m.get(e.g).push(e); } return [...m]; };
 const eqById = id => (S.data.equipos || []).find(e => norm(e.id) === norm(id));
 
 function eqList() {
