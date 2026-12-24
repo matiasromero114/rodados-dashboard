@@ -15,7 +15,7 @@ const ago = t => { const m = (Date.now() - t) / 60000; return m < 60 ? Math.max(
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-const FALLAS = ['Pérdida', 'Ruido', 'Frenos', 'Eléctrico', 'Neumático', 'Cubiertas', 'Motor', 'Hidráulico', 'Otro'];
+const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Falla múltiple'];
 const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C · mejora o detalle'};
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
@@ -173,7 +173,7 @@ ${canScan ? '<button class="go" style="margin-top:0" type="button" id="scan">Esc
 <input id="f-q" type="search" placeholder="Escribí patente, modelo o finca" value="${esc(S.q)}" autocomplete="off">
 ${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Último que usaste</div><div class="chips" style="margin-top:4px"><button type="button" data-eq="${esc(S.recent)}">${esc(eqById(S.recent).n)}</button></div>` : ''}
 <div id="eqlist">${eqList()}</div>`}
-<label>¿Qué pasa?</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
+<label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
 <label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con cuidado</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
 <label for="f-txt">Contalo en pocas palabras</label><textarea id="f-txt" placeholder="Ej.: pierde aceite abajo del motor">${esc(d.txt)}</textarea>
 <label>Fotos (opcional, hasta 3)</label>
@@ -345,7 +345,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'send') {
     keep(); const dr = S.draft, eq = eqById(dr.eq);
     if (!eq) return toast('Elegí el equipo: escaneá el QR o buscalo en la lista.');
-    if (!dr.falla || !dr.parado) return toast('Marcá qué pasa y si el equipo puede seguir trabajando.');
+    if (!dr.falla || !dr.parado) return toast('Marcá el tipo de falla y si el equipo puede seguir trabajando.');
     t.disabled = true;
     const it = await encolar('aviso', {eqId: eq.id, eq: eq.n, falla: dr.falla, parado: dr.parado === 'si', txt: dr.txt.trim(), fotos: dr.fotos, t: Date.now()});
     S.recent = eq.id; sv('mp_recent', eq.id); S.draft = blank();
