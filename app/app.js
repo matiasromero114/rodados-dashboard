@@ -19,13 +19,20 @@ const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidrául
 const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C · mejora o detalle'};
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
-  rep: [['nuevo', 'Nuevo aviso'], ['mios', 'Mis avisos']],
-  mec: [['misot', 'Mis OT'], ['nuevo', 'Nuevo aviso'], ['hechas', 'Cerradas']],
-  ges: [['bandeja', 'Bandeja'], ['nuevo', 'Nuevo aviso'], ['tablero', 'Tablero']]
+  rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
+  mec: [['misot', 'Mis OT'], ['inicio', 'Inicio'], ['hechas', 'Cerradas']],
+  ges: [['bandeja', 'Bandeja'], ['inicio', 'Inicio'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Esperando revisión', 'OT ABIERTA': 'En reparación', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
 
 const blank = () => ({eq: null, qr: false, falla: '', parado: '', txt: '', fotos: [], lec: ''});
+const blankCk = () => ({eq: null, qr: false, km: '', flu: ['', '', ''], est: ['', '', ''], test: '', obs: ''});
+const CK_FLU = ['Aceite de motor', 'Refrigerante', 'Líquido de frenos'], CK_FLU_O = ['OK', 'Bajo (repuse)', 'Bajo (no repuse)'];
+const CK_EST = ['Cubiertas', 'Luces', 'Carrocería'], CK_EST_O = ['Bien', 'Con observación'];
+const SUB = ['nuevo', 'control'];   // pantallas que se abren desde Inicio
+const lunes = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const fmtDia = t => { const d = new Date(t); return DIAS[d.getDay()] + ' ' + pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1); };
 const nf = n => Number(n).toLocaleString('es-AR', {maximumFractionDigits: 1});
 const unidad = e => e && e.med === 'Km' ? 'km' : 'hs';
 const lecLabel = e => e && e.med === 'Km' ? 'Kilometraje actual (km)' : 'Horómetro actual (hs)';
@@ -33,7 +40,7 @@ const lecHint = e => e && e.lec ? `<div class="note" style="margin-top:4px">Últ
 const S = {
   ses: ld('mp_ses', null), data: ld('mp_data', {equipos: [], mecanicos: [], avisos: []}), usuarios: ld('mp_usu', []),
   cola: [], tab: '', sel: null, filter: 'NUEVO', draft: blank(), q: '', recent: ld('mp_recent', null),
-  pin: '', lu: ld('mp_lastuser', ''), online: navigator.onLine, msg: '', busy: false, cierre: {fotos: []}, pendEq: null
+  pin: '', lu: ld('mp_lastuser', ''), online: navigator.onLine, msg: '', busy: false, cierre: {fotos: []}, pendEq: null, ck: blankCk()
 };
 
 /* ---------- cola sin señal (IndexedDB) ---------- */
@@ -79,7 +86,7 @@ async function sync() {
     S.cola = await colaAll();
     const j = await api({a: 'datos', u: S.ses.u, p: S.ses.p});
     if (j.auth === false) { salir('Tu PIN cambió. Volvé a ingresar.'); return; }
-    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
+    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
   } catch (e) { } finally { syncing = false; S.cola = await colaAll().catch(() => S.cola); draw(true, true); }
 }
 
@@ -124,14 +131,15 @@ function draw(keepScroll, bg) {
   chrome();
   if (!logged) { $('view').innerHTML = login(); return; }
   const tabs = TABS[role()];
-  if (!tabs.some(t => t[0] === S.tab)) S.tab = tabs[0][0];
+  const cur = SUB.includes(S.tab) ? 'inicio' : S.tab;
+  if (!tabs.some(t => t[0] === cur)) S.tab = tabs[0][0];
   $('who').textContent = `${me().n} · ${me().rol}`;
   const L = avisos();
   const badge = {bandeja: L.filter(a => a.est === 'NUEVO').length, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
-  $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${l}${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('');
+  $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}>${l}${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('');
   const v = $('view'), y = v.scrollTop;
   if (bg && document.activeElement && v.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // no pisar lo que escribe
-  v.innerHTML = V[S.tab](L);
+  v.innerHTML = S.res || V[S.tab](L);
   v.scrollTop = keepScroll ? y : 0;
 }
 
@@ -166,11 +174,67 @@ function cardAviso(a, extra = '') {
   return `<button class="card" type="button" data-sel="${esc(a.id === 'Sin enviar' ? '' : a.id)}" ${a.id === 'Sin enviar' ? 'disabled' : ''}><div class="k"><span class="id">${esc(a.id)}${a.ot ? ' → ' + esc(a.ot) : ''}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)}${a.parado ? ' · <b style="color:var(--a)">equipo parado</b>' : ''} · ${esc(a.por)} · hace ${ago(a.t)}</div>${extra}</button>`;
 }
 
+
+/* ---------- control semanal ---------- */
+const camionetas = () => (S.data.equipos || []).filter(e => e.g === 'Camionetas');
+const esCamioneta = e => !!e && e.g === 'Camionetas';
+const misCamionetas = () => { const n = norm(me() && me().n); return n ? camionetas().filter(e => norm(e.asig).includes(n)) : []; };
+const ultCtl = e => (S.data.ctl || {})[e.id];
+const hechoSemana = e => { const u = ultCtl(e); return !!u && u.t >= lunes(); };
+const estadoCtl = e => { const u = ultCtl(e); return hechoSemana(e) ? `<span class="pill pS">✓ Hecho ${fmtDia(u.t)}</span>` : `<span class="pill pQ">Pendiente esta semana</span>`; };
+function novedadesCk(c) {
+  const n = [];
+  CK_FLU.forEach((f, i) => { if (/no repuse/i.test(c.flu[i])) n.push(f + ' bajo, no se repuso'); });
+  CK_EST.forEach((f, i) => { if (/observ/i.test(c.est[i])) n.push(f + ': con observación'); });
+  if (/^s/i.test(c.test)) n.push('Testigo encendido en el tablero');
+  if (c.obs.trim()) n.push('Observación: ' + c.obs.trim());
+  return n;
+}
+function fallaDeNovedades(c) {
+  const t = new Set();
+  if (CK_FLU.some((f, i) => /no repuse/i.test(c.flu[i]))) t.add('Fuga de fluidos');
+  if (/observ/i.test(c.est[0])) t.add('Cubiertas');
+  if (/observ/i.test(c.est[1]) || /^s/i.test(c.test)) t.add('Eléctrico/electrónico');
+  if (/observ/i.test(c.est[2])) t.add('Otro');
+  if (!t.size) t.add('Otro');
+  return t.size > 1 ? 'Falla múltiple' : [...t][0];
+}
+function ckList() {
+  const q = norm(S.kq), l = camionetas().filter(e => !q || norm(e.n + e.asig).includes(q));
+  return l.length ? `<div class="chips">${l.map(e => `<button type="button" data-keq="${esc(e.id)}">${esc(e.n)}</button>`).join('')}</div>` : '<p class="meta">No encontré esa camioneta.</p>';
+}
+
 const V = {
+inicio() {
+  const mias = misCamionetas(), e = S.draft.eq && eqById(S.draft.eq);
+  const ico = (p) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  return `<div class="h3">Hola, ${esc(me().n.split(' ')[0])}</div><p class="meta" style="margin:-6px 0 12px">¿Qué querés hacer?</p>
+${e && S.draft.qr ? `<div class="card"><div class="meta">Equipo leído por QR</div><div class="eq">${esc(e.n)}</div></div>` : ''}
+<button class="big" type="button" data-go="nuevo"><span class="bi a">${ico('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>')}</span><span><b>Aviso de falla</b><small>Algo no anda en un equipo: avisale a Mantenimiento</small></span></button>
+<button class="big" type="button" data-go="control"><span class="bi g">${ico('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}</span><span><b>Control semanal</b><small>Camionetas: kilometraje, fluidos y estado general</small></span></button>
+${mias.length ? `<div class="meta" style="margin:16px 0 6px;font-weight:600">Tus camionetas</div>` + mias.map(c => `<button class="card" type="button" data-ckgo="${esc(c.id)}"><div class="k"><span class="eq" style="font-size:15px">${esc(c.n)}</span>${estadoCtl(c)}</div><div class="meta">${ultCtl(c) ? 'Último control: ' + fmtD(ultCtl(c).t) + ' · ' + esc(ultCtl(c).por) : 'Sin controles cargados'}</div></button>`).join('') : ''}`;
+},
+control() {
+  const c = S.ck, e = c.eq && eqById(c.eq), mias = misCamionetas();
+  if (!e) return `<button class="back" type="button" data-tab="inicio">← Inicio</button><div class="h3">Control semanal</div>
+${mias.length ? `<label>Tus camionetas</label><div class="chips">${mias.map(m => `<button type="button" data-keq="${esc(m.id)}">${esc(m.n)}</button>`).join('')}</div>` : ''}
+<label for="k-q">${mias.length ? 'Otra camioneta' : '¿Qué camioneta?'}</label><input id="k-q" type="search" placeholder="Patente, modelo o usuario" value="${esc(S.kq || '')}" autocomplete="off">
+<div id="klist" style="margin-top:10px">${ckList()}</div>`;
+  const u = ultCtl(e), row = (lbl, opts, key, i) => `<div style="margin-top:10px"><div class="meta" style="font-weight:600;margin-bottom:6px">${lbl}</div><div class="chips">${opts.map(o => `<button type="button" data-${key}="${i}|${esc(o)}" aria-pressed="${c[key][i] === o}">${o}</button>`).join('')}</div></div>`;
+  return `<button class="back" type="button" data-tab="inicio">← Inicio</button><div class="h3">Control semanal</div>
+<div class="card"><div class="k"><div><div class="meta">${c.qr ? 'Camioneta leída por QR' : 'Camioneta'}</div><div class="eq">${esc(e.n)}</div><div class="meta">${esc(e.asig || 'Sin asignar')}</div></div><button class="net" type="button" data-kcambiar>Cambiar</button></div>
+<div class="meta" style="margin-top:6px">${u ? 'Último control: ' + fmtD(u.t) + ' · ' + esc(u.por) : 'Todavía no tiene controles cargados'}</div></div>
+<label for="k-km">Kilometraje actual (km)</label><input id="k-km" type="number" inputmode="numeric" min="0" step="1" placeholder="Solo números, sin puntos" value="${esc(c.km)}">${lecHint(e)}
+<label>Control de fluidos</label>${CK_FLU.map((f, i) => row(f, CK_FLU_O, 'flu', i)).join('')}
+<label>Estado general</label>${CK_EST.map((f, i) => row(f, CK_EST_O, 'est', i)).join('')}
+<label>¿Hay testigos encendidos en el tablero?</label><div class="chips"><button type="button" data-test="No" aria-pressed="${c.test === 'No'}">No</button><button type="button" data-test="Sí" aria-pressed="${c.test === 'Sí'}">Sí</button></div>
+<label for="k-obs">Observaciones <span class="note">(opcional)</span></label><textarea id="k-obs" placeholder="Ruidos, pérdidas, golpes, testigo encendido…">${esc(c.obs)}</textarea>
+<button class="go" type="button" id="ksend">${S.online ? 'Enviar control' : 'Guardar y enviar con señal'}</button>`;
+},
 nuevo() {
   const d = S.draft, e = d.eq && eqById(d.eq);
   const canScan = 'BarcodeDetector' in window && navigator.mediaDevices;
-  return `<div class="h3">Avisar una falla</div>
+  return `<button class="back" type="button" data-tab="inicio">← Inicio</button><div class="h3">Aviso de falla</div>
 ${e ? `<div class="card"><div class="k"><div><div class="meta">${d.qr ? 'Equipo leído por QR' : 'Equipo elegido'}</div><div class="eq">${esc(e.n)}</div><div class="meta">${esc(e.g)}${e.loc ? ' · ' + esc(e.loc) : ''}</div></div><button class="net" type="button" data-cambiar>Cambiar</button></div></div>` : `
 <label>¿Qué equipo?</label>
 ${canScan ? '<button class="go" style="margin-top:0" type="button" id="scan">Escanear QR del equipo</button><p class="meta" style="text-align:center;margin:10px 0 4px">o buscalo en la lista</p>' : '<p class="meta" style="margin:0 0 8px">Si el equipo tiene QR, leelo con la cámara del celular. Si no, buscalo acá:</p>'}
@@ -214,6 +278,7 @@ tablero(L) {
 <div class="card" style="margin-top:10px"><b>Abiertos por criticidad</b>${['A', 'B', 'C'].map(c => `<div class="k meta" style="margin-top:8px"><span>${CRIT[c]}</span><span class="pill p${c}">${ab.filter(a => a.crit === c).length}</span></div>`).join('')}<div class="k meta" style="margin-top:8px"><span>Sin clasificar</span><span class="pill pS">${ab.filter(a => !a.crit).length}</span></div></div>
 <div class="card"><b>OT abiertas por mecánico</b>${Object.keys(mec).length ? Object.entries(mec).map(([m, n]) => `<div class="k meta" style="margin-top:8px"><span>${esc(m || 'Sin asignar')}</span><b>${n}</b></div>`).join('') : '<div class="meta" style="margin-top:6px">Ninguna.</div>'}<div class="meta" style="margin-top:10px">Horas-hombre en OT cerradas: <b>${n1(hs)} h</b></div></div>
 <div class="card"><b>Equipos con más avisos</b>${top.length ? top.map(([e, n]) => `<div class="meta" style="margin-top:8px">${esc(e)} · ${n}</div><div class="bar"><i style="width:${n / mx * 100}%;background:var(--a)"></i></div>`).join('') : '<div class="meta" style="margin-top:6px">Todavía no hay avisos.</div>'}</div>
+${(() => { const cs = camionetas(); if (!cs.length) return ''; const ok = cs.filter(hechoSemana), pend = cs.filter(c => !hechoSemana(c)); return `<div class="card"><b>Control semanal de camionetas</b><div class="meta" style="margin-top:6px">${ok.length} de ${cs.length} hechos esta semana</div><div class="bar"><i style="width:${ok.length / cs.length * 100}%"></i></div>${pend.length ? `<div class="meta" style="margin-top:10px;font-weight:600">Pendientes</div>` + pend.map(c => `<div class="k meta" style="margin-top:6px"><span>${esc(c.n)}</span><span>${esc(c.asig || 'Sin asignar')}</span></div>`).join('') : ''}</div>`; })()}
 <p class="note">Datos al ${fmt(S.data.hora)}. Todo queda en la hoja APP AVISOS de RODADOS.</p>`;
 },
 misot(L) {
@@ -315,9 +380,11 @@ function toast(m) { S.msg = m; chrome(); clearTimeout(tt); tt = setTimeout(() =>
 function keep() {
   const t = $('f-txt'); if (t) S.draft.txt = t.value;
   const lq = $('f-lec'); if (lq) S.draft.lec = lq.value;
+  const kk = $('k-km'); if (kk) S.ck.km = kk.value;
+  const ko = $('k-obs'); if (ko) S.ck.obs = ko.value;
   const g = S.gdraft; if (g && $('g-dec')) { g.dec = $('g-dec').value; g.mec = $('g-mec') ? $('g-mec').value : ''; g.obj = $('g-obj').value; }
 }
-function salir(m) { S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
+function salir(m) { S.res = null; S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
 
 async function entrar() {
   const u = $('l-user').value; if (!u) { S.msg = 'Elegí tu nombre.'; draw(); return; }
@@ -325,13 +392,14 @@ async function entrar() {
   try {
     const j = await api({a: 'login', u, p: S.pin});
     if (!j.ok) { S.msg = j.error || 'No se pudo ingresar.'; S.pin = ''; }
-    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.tab = 'nuevo'; } S.pendEq = null; } }
+    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.tab = esCamioneta(pe) ? 'inicio' : 'nuevo'; } S.pendEq = null; } }
   } catch (e) { S.msg = 'Sin señal. La primera vez tenés que ingresar con conexión.'; S.pin = ''; }
   S.busy = false; draw();
 }
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
+  if (S.res && (d.tab || d.go || 'ctlaviso' in d)) S.res = null;
   if (d.k) { S.lu = $('l-user').value; S.pin = d.k === '⌫' ? S.pin.slice(0, -1) : (S.pin + d.k).slice(0, 4); S.msg = ''; draw(); if (S.pin.length === 4) entrar(); return; }
   if (t.id === 'enter') return entrar();
   if (t.id === 'retry') { await cargarUsuarios(); return draw(); }
@@ -340,6 +408,31 @@ document.addEventListener('click', async e => {
   if (d.tab) { S.tab = d.tab; S.sel = null; S.cerrando = false; return draw(); }
   if (t.id === 'scan') return escanear();
   if (d.eq) return elegirEq(d.eq, false);
+  if (d.go) { keep(); S.tab = d.go; S.sel = null; if (d.go === 'control' && S.draft.qr && esCamioneta(eqById(S.draft.eq)) && !S.ck.eq) { S.ck.eq = S.draft.eq; S.ck.qr = true; } return draw(); }
+  if (d.ckgo) { keep(); S.ck = blankCk(); S.ck.eq = d.ckgo; S.tab = 'control'; return draw(); }
+  if (d.keq) { keep(); S.ck.eq = d.keq; S.ck.qr = false; S.kq = ''; return draw(); }
+  if ('kcambiar' in d) { keep(); S.ck.eq = null; return draw(); }
+  if (d.flu || d.est) { keep(); const k = d.flu ? 'flu' : 'est', [i, v] = (d.flu || d.est).split('|'); S.ck[k][+i] = v; return draw(true); }
+  if (d.test) { keep(); S.ck.test = d.test; return draw(true); }
+  if (t.id === 'ksend') {
+    keep(); const c = S.ck, e = eqById(c.eq);
+    if (!e) return toast('Elegí la camioneta.');
+    if (!(+c.km > 0)) return toast('Poné el kilometraje actual.');
+    if (c.flu.some(x => !x) || c.est.some(x => !x) || !c.test) return toast('Completá fluidos, estado general y testigos.');
+    t.disabled = true;
+    await encolar('control', {eqId: e.id, km: c.km, flu: c.flu, est: c.est, test: c.test, obs: c.obs.trim(), t: Date.now()});
+    S.data.ctl = S.data.ctl || {}; S.data.ctl[e.id] = {t: Date.now(), por: me().n, km: +c.km}; sv('mp_data', S.data);
+    const nov = novedadesCk(c); S.ckHecho = {c: JSON.parse(JSON.stringify(c)), nov};
+    S.ck = blankCk();
+    S.res = `<div class="ok"><b>Control registrado ✓</b><p>${esc(e.n)} · ${nf(c.km)} km${S.online ? '' : '<br>No hay señal: se envía solo cuando vuelva la conexión.'}</p></div>` +
+      (nov.length ? `<div class="card" style="margin-top:12px"><b>Marcaste novedades</b>${nov.map(x => `<div class="meta" style="margin-top:4px">• ${esc(x)}</div>`).join('')}<p class="meta" style="margin:8px 0 0">Si hace falta que Mantenimiento lo revise, generá el aviso con estos datos.</p><button class="go" type="button" data-ctlaviso>Generar aviso de falla</button></div>` : '') +
+      `<button class="ghost" type="button" data-tab="inicio">Volver al inicio</button>`;
+    return draw();
+  }
+  if ('ctlaviso' in d && S.ckHecho) {
+    const c = S.ckHecho.c; S.draft = blank(); S.draft.eq = c.eq; S.draft.falla = fallaDeNovedades(c); S.draft.lec = c.km;
+    S.draft.txt = S.ckHecho.nov.join('. '); S.ckHecho = null; S.tab = 'nuevo'; return draw();
+  }
   if ('cambiar' in d) { keep(); S.draft.eq = null; return draw(); }
   if (d.falla) { keep(); S.draft.falla = d.falla; return draw(true); }
   if (d.par) { keep(); S.draft.parado = d.par; return draw(true); }
@@ -359,8 +452,8 @@ document.addEventListener('click', async e => {
     t.disabled = true;
     const it = await encolar('aviso', {eqId: eq.id, eq: eq.n, falla: dr.falla, parado: dr.parado === 'si', txt: dr.txt.trim(), lec: dr.lec, fotos: dr.fotos, t: Date.now()});
     S.recent = eq.id; sv('mp_recent', eq.id); S.draft = blank();
-    $('view').innerHTML = `<div class="ok"><b>Aviso cargado</b><p>${S.online ? 'Se está enviando a Mantenimiento' + (dr.parado === 'si' ? ' como urgente' : '') + '.' : 'No hay señal: quedó guardado en el celular y se envía solo cuando vuelva la conexión.'}</p></div><button class="ghost" type="button" data-tab="${role() === 'rep' ? 'mios' : TABS[role()][0][0]}">Ver mis avisos</button><button class="go" type="button" data-tab="nuevo">Cargar otro aviso</button>`;
-    return;
+    S.res = `<div class="ok"><b>Aviso cargado</b><p>${S.online ? 'Se está enviando a Mantenimiento' + (dr.parado === 'si' ? ' como urgente' : '') + '.' : 'No hay señal: quedó guardado en el celular y se envía solo cuando vuelva la conexión.'}</p></div><button class="ghost" type="button" data-tab="${role() === 'rep' ? 'mios' : TABS[role()][0][0]}">Ver mis avisos</button><button class="go" type="button" data-tab="nuevo">Cargar otro aviso</button>`;
+    return draw();
   }
   if (t.id === 'mkot') {
     keep(); const g = S.gdraft;
@@ -379,6 +472,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'f-q') { S.q = e.target.value; $('eqlist').innerHTML = eqList(); }
+  if (e.target.id === 'k-q') { S.kq = e.target.value; $('klist').innerHTML = ckList(); }
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
 });
 document.addEventListener('change', async e => {
@@ -399,7 +493,7 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
   const qeq = new URLSearchParams(location.search).get('eq');
   if (qeq) { history.replaceState(null, '', location.pathname); }
   S.cola = await colaAll().catch(() => []);
-  if (qeq) { if (S.ses && eqById(qeq)) { S.draft.eq = eqById(qeq).id; S.draft.qr = true; S.tab = 'nuevo'; } else S.pendEq = qeq; }
+  if (qeq) { if (S.ses && eqById(qeq)) { S.draft.eq = eqById(qeq).id; S.draft.qr = true; S.tab = esCamioneta(eqById(qeq)) ? 'inicio' : 'nuevo'; } else S.pendEq = qeq; }
   draw();
   if (!S.ses) { await cargarUsuarios(); draw(); }
   else sync();
