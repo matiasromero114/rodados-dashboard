@@ -174,7 +174,7 @@ ${canScan ? '<button class="go" style="margin-top:0" type="button" id="scan">Esc
 ${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Último que usaste</div><div class="chips" style="margin-top:4px"><button type="button" data-eq="${esc(S.recent)}">${esc(eqById(S.recent).n)}</button></div>` : ''}
 <div id="eqlist">${eqList()}</div>`}
 <label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
-<label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con cuidado</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
+<label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con alerta</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
 <label for="f-txt">Descripción de la falla</label><textarea id="f-txt" placeholder="Ej.: pérdida de aceite debajo del motor">${esc(d.txt)}</textarea>
 <label>Fotos (opcional, hasta 3)</label>
 <div class="photos">${d.fotos.map((u, i) => `<div class="ph"><img alt="Foto ${i + 1}" src="${u}"><button type="button" data-delf="${i}" aria-label="Quitar foto">✕</button></div>`).join('')}${d.fotos.length < 3 ? '<label class="addph" style="margin:0">+ Foto<input type="file" accept="image/*" data-foto="draft" hidden></label>' : ''}</div>
