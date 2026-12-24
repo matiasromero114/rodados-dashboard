@@ -20,7 +20,7 @@ const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C 
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
   rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
-  mec: [['misot', 'Mis OT'], ['inicio', 'Inicio'], ['hechas', 'Terminadas']],
+  mec: [['inicio', 'Inicio'], ['misot', 'Mis OT'], ['hechas', 'Terminadas']],
   ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Recibido, esperando OT', 'OT ABIERTA': 'En reparación', 'EN REVISIÓN': 'Terminado, en revisión', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
