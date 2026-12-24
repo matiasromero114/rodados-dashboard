@@ -15,7 +15,7 @@ const ago = t => { const m = (Date.now() - t) / 60000; return m < 60 ? Math.max(
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Falla múltiple'];
+const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Falla múltiple', 'Otro'];
 const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C · mejora o detalle'};
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
@@ -175,7 +175,7 @@ ${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Últ
 <div id="eqlist">${eqList()}</div>`}
 <label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
 <label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con cuidado</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
-<label for="f-txt">Contalo en pocas palabras</label><textarea id="f-txt" placeholder="Ej.: pierde aceite abajo del motor">${esc(d.txt)}</textarea>
+<label for="f-txt">Descripción de la falla</label><textarea id="f-txt" placeholder="Ej.: pérdida de aceite debajo del motor">${esc(d.txt)}</textarea>
 <label>Fotos (opcional, hasta 3)</label>
 <div class="photos">${d.fotos.map((u, i) => `<div class="ph"><img alt="Foto ${i + 1}" src="${u}"><button type="button" data-delf="${i}" aria-label="Quitar foto">✕</button></div>`).join('')}${d.fotos.length < 3 ? '<label class="addph" style="margin:0">+ Foto<input type="file" accept="image/*" data-foto="draft" hidden></label>' : ''}</div>
 <button class="go" type="button" id="send">${S.online ? 'Enviar aviso' : 'Guardar y enviar con señal'}</button>`;
