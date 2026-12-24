@@ -146,13 +146,23 @@ function draw(keepScroll, bg) {
   v.scrollTop = keepScroll ? y : 0;
 }
 
+function listaUsuarios() {
+  const q = norm(S.lq), l = S.usuarios.filter(u => !q || norm(u.n).includes(q)).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+  if (!l.length) return '<p class="meta">No encontré ese nombre. Revisá cómo lo escribiste o pedile tu usuario a Mantenimiento.</p>';
+  return l.slice(0, q ? 30 : 400).map(u => `<button type="button" data-lu="${esc(u.n)}">${esc(u.n)}</button>`).join('');
+}
 function login() {
   const us = S.usuarios;
   if (!API) return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Falta conectar el servidor</h3><p>Pedile el enlace a Mantenimiento.</p></div>`;
   if (!us.length) return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Bienvenido</h3><p>La primera vez necesitás señal para bajar la lista de usuarios.</p><button class="go" type="button" id="retry">Reintentar</button></div>`;
   const sel = us.some(u => u.n === S.lu) ? S.lu : '';
-  return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Hola, ¿quién sos?</h3><p>Elegí tu nombre y poné tu PIN de 4 números.</p>
-<select id="l-user" aria-label="Usuario"><option value="">Elegí tu nombre…</option>${us.map(u => `<option ${u.n === sel ? 'selected' : ''} value="${esc(u.n)}">${esc(u.n)} · ${esc(u.rol)}</option>`).join('')}</select>
+  if (!sel) return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Hola, ¿quién sos?</h3><p>Escribí tu nombre o tu apellido y tocalo en la lista.</p>
+<input id="l-q" type="search" placeholder="Ej.: Juárez" value="${esc(S.lq || '')}" autocomplete="off" aria-label="Buscar tu nombre">
+<div id="l-list" class="ulist">${listaUsuarios()}</div>
+${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}
+<img class="strip" src="strip.png" alt="Empresas del grupo"></div>`;
+  return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Hola, ${esc(sel.split(' ')[0])}</h3><p>Poné tu PIN de 4 números.</p>
+<div class="card k" style="text-align:left"><b>${esc(sel)}</b><button class="net" type="button" id="l-cambiar">No soy yo</button></div>
 <div class="dots" aria-label="PIN">${[0, 1, 2, 3].map(i => `<i class="${i < S.pin.length ? 'on' : ''}"></i>`).join('')}</div>
 <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k ? `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>` : '<span></span>').join('')}</div>
 <button class="go" type="button" id="enter" ${S.pin.length < 4 || S.busy ? 'disabled' : ''}>${S.busy ? 'Ingresando…' : 'Ingresar'}</button>
@@ -508,7 +518,7 @@ function keep() {
 function salir(m) { S.res = null; S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
 
 async function entrar() {
-  const u = $('l-user').value; if (!u) { S.msg = 'Elegí tu nombre.'; draw(); return; }
+  const u = S.lu; if (!u) { S.msg = 'Elegí tu nombre.'; draw(); return; }
   S.busy = true; S.msg = ''; draw();
   try {
     const j = await api({a: 'login', u, p: S.pin});
@@ -521,7 +531,9 @@ async function entrar() {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
   if (S.res && (d.tab || d.go || 'ctlaviso' in d)) S.res = null;
-  if (d.k) { S.lu = $('l-user').value; S.pin = d.k === '⌫' ? S.pin.slice(0, -1) : (S.pin + d.k).slice(0, 4); S.msg = ''; draw(); if (S.pin.length === 4) entrar(); return; }
+  if (d.lu) { S.lu = d.lu; S.pin = ''; S.msg = ''; S.lq = ''; return draw(); }
+  if (t.id === 'l-cambiar') { S.lu = ''; S.pin = ''; S.msg = ''; draw(); const q = $('l-q'); if (q) q.focus(); return; }
+  if (d.k) { S.pin = d.k === '⌫' ? S.pin.slice(0, -1) : (S.pin + d.k).slice(0, 4); S.msg = ''; draw(); if (S.pin.length === 4) entrar(); return; }
   if (t.id === 'enter') return entrar();
   if (t.id === 'retry') { await cargarUsuarios(); return draw(); }
   if (t.id === 'out') { if (S.cola.length && !confirm('Hay envíos guardados sin mandar. Si salís, se mandan cuando vuelvas a entrar. ¿Salir igual?')) return; return salir(); }
@@ -634,6 +646,7 @@ document.addEventListener('click', async e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'f-q') { S.q = e.target.value; $('eqlist').innerHTML = eqList(); }
   if (e.target.id === 'k-q') { S.kq = e.target.value; $('klist').innerHTML = ckList(); }
+  if (e.target.id === 'l-q') { S.lq = e.target.value; $('l-list').innerHTML = listaUsuarios(); }
   if (e.target.id === 'fq') { S.fq = e.target.value; $('fqlist').innerHTML = fichaList(); }
   if (e.target.id === 'r-mot' && S.revd) S.revd.motivo = e.target.value;
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
