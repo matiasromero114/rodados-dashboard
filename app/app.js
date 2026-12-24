@@ -21,7 +21,7 @@ const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en
 const TABS = {
   rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
   mec: [['misot', 'Mis OT'], ['inicio', 'Inicio'], ['hechas', 'Terminadas']],
-  ges: [['bandeja', 'Bandeja'], ['inicio', 'Inicio'], ['tablero', 'Tablero']]
+  ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Recibido, esperando OT', 'OT ABIERTA': 'En reparación', 'EN REVISIÓN': 'Terminado, en revisión', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
 
