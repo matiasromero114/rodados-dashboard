@@ -15,7 +15,7 @@ const ago = t => { const m = (Date.now() - t) / 60000; return m < 60 ? Math.max(
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Falla múltiple', 'Otro'];
+const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Mecánica', 'Falla múltiple', 'Otro'];
 const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C · mejora o detalle'};
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
@@ -161,7 +161,7 @@ function login() {
 <div id="l-list" class="ulist">${listaUsuarios()}</div>
 ${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}
 <img class="strip" src="strip.png" alt="Empresas del grupo"></div>`;
-  return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Hola, ${esc(sel.split(' ')[0])}</h3><p>Poné tu PIN de 4 números.</p>
+  return `<div class="login"><img class="logo" src="logo.png" alt="Grupo MP"><h3>Hola, ${esc(sel.split(' ')[0])}</h3><p>Poné tu PIN de 4 números${matchMedia('(pointer: fine)').matches ? ' (podés usar el teclado)' : ''}.</p>
 <div class="card k" style="text-align:left"><b>${esc(sel)}</b><button class="net" type="button" id="l-cambiar">No soy yo</button></div>
 <div class="dots" aria-label="PIN">${[0, 1, 2, 3].map(i => `<i class="${i < S.pin.length ? 'on' : ''}"></i>`).join('')}</div>
 <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => k ? `<button type="button" data-k="${k}" aria-label="${k === '⌫' ? 'Borrar' : k}">${k}</button>` : '<span></span>').join('')}</div>
@@ -660,6 +660,14 @@ document.addEventListener('change', async e => {
   draw(true);
 });
 
+// PIN con el teclado de la compu (números, Borrar y Enter)
+document.addEventListener('keydown', e => {
+  if (S.ses || !S.lu || S.busy || e.ctrlKey || e.metaKey || e.altKey) return;
+  const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
+  if (/^[0-9]$/.test(e.key)) { e.preventDefault(); if (S.pin.length < 4) { S.pin += e.key; S.msg = ''; draw(); if (S.pin.length === 4) entrar(); } }
+  else if (e.key === 'Backspace') { e.preventDefault(); S.pin = S.pin.slice(0, -1); draw(); }
+  else if (e.key === 'Enter' && S.pin.length === 4) { e.preventDefault(); entrar(); }
+});
 window.addEventListener('online', () => { S.online = true; sync(); });
 window.addEventListener('offline', () => setOnline(false));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
