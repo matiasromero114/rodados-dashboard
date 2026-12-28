@@ -19,7 +19,7 @@ body{background:#d9e3dc;color:var(--ink);font:15px/1.45 system-ui,-apple-system,
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 h1,h2,h3{margin:0}
-:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .app{width:100%;max-width:520px;height:100%;display:flex;flex-direction:column;background:var(--bg);position:relative;box-shadow:0 0 40px #0002}
 .appbar{flex:none;display:flex;align-items:center;gap:10px;background:#fff;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;border-bottom:1px solid #e3ebe6}
 .appbar img{height:36px;width:auto}
@@ -116,6 +116,51 @@ textarea{min-height:84px}
 .tl2 .st.hecho i{background:var(--g);border-color:var(--g)}.tl2 .st.cur i{box-shadow:0 0 0 4px var(--g2)}
 .tl2 .st:not(.hecho) .meta{color:#9aa7a0}
 @media print{body{background:#fff;display:block}.app{box-shadow:none;max-width:none;height:auto;background:#fff}.appbar,.top,.tabs,.banner,.back,.noprint{display:none!important}.body{overflow:visible;background:#fff;padding:0}.doc{box-shadow:none}}
+/* ---- interacción: borde verde + fondo suave + franja lateral y flecha ---- */
+button,.addph,a.go{-webkit-tap-highlight-color:transparent;transition:border-color .15s,background-color .15s,box-shadow .15s,transform .12s,color .15s}
+button:active:not(:disabled),a.go:active{transform:scale(.98)}
+.big{position:relative;border-width:1.5px;border-left:5px solid var(--line);padding-right:40px}
+.big::after,button.card::after{content:'';position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2.5px solid #9fb5a8;border-top:2.5px solid #9fb5a8;transform:translateY(-50%) rotate(45deg);transition:transform .15s,border-color .15s}
+.big.sm{padding-right:30px}.big.sm::after{right:12px}
+button.card{position:relative;border-width:1.5px;border-left:5px solid var(--line);padding-right:36px}
+button.card.oc{border-left-width:5px}
+.big .bi{transition:background-color .15s,color .15s}
+@media (hover:hover){
+.big:hover,button.card:hover{border-color:var(--g);background:#eef4f0}
+.big:hover{border-left-color:var(--g)}button.card:not(.oc):hover{border-left-color:var(--g)}
+.big:hover::after,button.card:hover::after{transform:translate(4px,-50%) rotate(45deg);border-color:var(--g)}
+.big:hover .bi{background:var(--g);color:#fff}.big:hover .bi.a{background:var(--a)}
+.big:hover b,button.card:hover .eq{color:#27503c}
+.chips button:hover,.seg button:hover,.ghost:hover,.net:hover,.pad button:hover,.ulist button:hover{border-color:var(--g)}
+.ulist button:hover{background:#eef4f0}
+.go:hover:not(:disabled){background:#2b5541}
+.tabs button:hover{color:var(--g)}
+}
+.big:active,button.card:active{border-color:var(--g);background:#eef4f0}
+.big:focus-visible .bi{background:var(--g);color:#fff}
+/* opción elegida con tilde */
+.chips button[aria-pressed=true]::before,.seg button[aria-pressed=true]::before{content:'✓ ';font-weight:700}
+/* pestañas con íconos */
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:8px 4px 10px}
+.tic{position:relative;display:block;line-height:0}.tic i{position:absolute;top:-6px;right:-14px;margin:0;line-height:16px;height:16px}
+.tabs button[aria-current=page] .tic svg{stroke-width:2.4}
+/* cartel abajo */
+.toast{position:absolute;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:10px;align-items:center;background:#14201a;color:#fff;border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px -10px #0008;opacity:0;transform:translateY(12px);transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:none}
+.toast .ti{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700}
+.toast.good .ti{background:#3f9d6a}.toast.warn .ti{background:#e8a10c;color:#2a1d00}
+/* pantallas vacías */
+.empty{text-align:center;padding:34px 16px;color:var(--mut)}
+.empty .eico{width:64px;height:64px;border-radius:50%;background:var(--g2);color:var(--g);display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.empty .eico svg{width:30px;height:30px}.empty b{display:block;color:var(--ink);font-size:17px}.empty p{margin:4px 0 0;font-size:14px}
+/* carga */
+.sk{background:linear-gradient(90deg,#e3ebe6 0%,#f3f7f4 50%,#e3ebe6 100%);background-size:200% 100%;animation:sk 1.2s infinite linear;border-radius:12px;margin-bottom:10px;border:0}
+@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+/* éxito */
+.okanim{display:block;margin:0 auto 8px}.okanim circle{stroke:var(--g);stroke-width:3;stroke-dasharray:151;stroke-dashoffset:151;animation:okc .5s ease-out forwards}
+.okanim path{stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36;stroke-dashoffset:36;animation:okc .35s .45s ease-out forwards}
+@keyframes okc{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.okanim circle,.okanim path{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -123,10 +168,11 @@ textarea{min-height:84px}
 <div class="appbar"><img src="logo.png" alt="Grupo MP"><div><b>Mantenimiento</b><small>de flota</small></div><button class="net" id="net" type="button">Con señal</button></div>
 <div class="top" id="top" hidden><span id="who"></span><button type="button" class="out" id="out">Salir</button></div>
 <div class="banner" id="queue" hidden></div>
-<main class="body" id="view"><p class="meta">Cargando…</p></main>
+<main class="body" id="view"><div class="sk" style="width:45%;height:22px;margin-top:8px"></div><div class="sk card" style="height:84px"></div><div class="sk card" style="height:84px"></div><div class="sk card" style="height:84px"></div></main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 </div>
-<script src="config.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="config.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

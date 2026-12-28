@@ -29,7 +29,18 @@ const blank = () => ({eq: null, qr: false, falla: '', parado: '', txt: '', fotos
 const blankCk = () => ({eq: null, qr: false, km: '', flu: ['', '', ''], est: ['', '', ''], test: '', obs: ''});
 const CK_FLU = ['Aceite de motor', 'Refrigerante', 'Líquido de frenos'], CK_FLU_O = ['OK', 'Bajo (repuse)', 'Bajo (no repuse)'];
 const CK_EST = ['Cubiertas', 'Luces', 'Carrocería'], CK_EST_O = ['Bien', 'Con observación'];
-const SUB = ['nuevo', 'control', 'ficha'];   // pantallas que se abren desde Inicio
+const SUB = ['nuevo', 'control', 'ficha'];
+const svg = p => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TABICO = {
+  inicio: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  bandeja: svg('<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2-8h12l2 8v6H4z"/>'),
+  tablero: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  misot: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
+  hechas: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  mios: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>')
+};
+const vacio = (ico, t, sub) => `<div class="empty"><div class="eico">${svg(ico)}</div><b>${t}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
+const OKANIM = '<svg class="okanim" width="64" height="64" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="none"/><path fill="none" d="M15 27l7 7 15-15"/></svg>';   // pantallas que se abren desde Inicio
 const lunes = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const fmtDia = t => { const d = new Date(t); return DIAS[d.getDay()] + ' ' + pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1); };
@@ -71,6 +82,7 @@ async function cargarUsuarios() {
 }
 
 let syncing = false;
+const SKEL = '<div class="sk" style="width:45%;height:22px"></div>' + '<div class="sk card" style="height:84px"></div>'.repeat(4);
 async function sync() {
   if (!S.ses || syncing) return; syncing = true;
   try {
@@ -122,9 +134,9 @@ function chrome() {
   $('net').textContent = S.online ? 'Con señal' : 'Sin señal';
   $('net').classList.toggle('off', !S.online);
   const q = $('queue'), n = S.cola.length;
-  q.hidden = !S.ses || (!n && !S.msg);
-  q.className = 'banner' + (n ? '' : ' info');
-  q.textContent = n ? `${n} ${n > 1 ? 'envíos guardados' : 'envío guardado'} en el celular. Se mandan solos cuando haya señal.` : S.msg;
+  q.hidden = !S.ses || !n;
+  q.className = 'banner';
+  q.textContent = n ? `${n} ${n > 1 ? 'envíos guardados' : 'envío guardado'} en el celular. Se mandan solos cuando haya señal.` : '';
 }
 
 function draw(keepScroll, bg) {
@@ -138,10 +150,10 @@ function draw(keepScroll, bg) {
   $('who').textContent = `${me().n} · ${me().rol}`;
   const L = avisos();
   const badge = {mios: novedades(L).length, bandeja: L.filter(a => a.est === 'NUEVO' || a.est === 'EN REVISIÓN').length, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
-  $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}>${l}${badge[k] ? `<i>${badge[k]}</i>` : ''}</button>`).join('');
+  $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}><span class="tic">${TABICO[k] || ''}${badge[k] ? `<i>${badge[k]}</i>` : ''}</span>${l}</button>`).join('');
   const v = $('view'), y = v.scrollTop;
   if (bg && document.activeElement && v.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // no pisar lo que escribe
-  v.innerHTML = S.res || V[S.tab](L);
+  v.innerHTML = S.res || (!(S.data.equipos || []).length && syncing ? SKEL : V[S.tab](L));
   initFirma();
   v.scrollTop = keepScroll ? y : 0;
 }
@@ -343,7 +355,7 @@ mios(L) {
   const l = L.filter(a => norm(a.por) === norm(me().n)).sort((a, b) => b.t - a.t);
   if (S.sel) return detalle(L.find(a => a.id === S.sel), 'Mis avisos');
   const nov = new Set(novedades(L).map(a => a.id));
-  return `<div class="h3">Mis avisos</div>` + (l.length ? l.map(a => cardAviso(a, `${nov.has(a.id) ? '<span class="pill pR" style="margin-top:4px">Novedad</span> ' : ''}<div class="meta">${a.pend ? 'Se envía cuando haya señal' : EST_TXT[a.est] || a.est}${a.ot && a.est !== 'NUEVO' ? ' · ' + esc(a.ot) : ''}</div>`)).join('') : '<p class="meta">Todavía no cargaste avisos.</p>');
+  return `<div class="h3">Mis avisos</div>` + (l.length ? l.map(a => cardAviso(a, `${nov.has(a.id) ? '<span class="pill pR" style="margin-top:4px">Novedad</span> ' : ''}<div class="meta">${a.pend ? 'Se envía cuando haya señal' : EST_TXT[a.est] || a.est}${a.ot && a.est !== 'NUEVO' ? ' · ' + esc(a.ot) : ''}</div>`)).join('') : vacio('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 'Todavía no cargaste avisos', 'Cuando algo no ande en un equipo, avisá desde Inicio.'));
 },
 bandeja(L) {
   if (S.sel) {
@@ -357,7 +369,7 @@ bandeja(L) {
   const F = [['NUEVO', 'Nuevos'], ['EN REVISIÓN', 'En revisión'], ['OT ABIERTA', 'OT abiertas'], ['CERRADA', 'Cerradas'], ['DESCARTADO', 'Descartados']];
   const l = L.filter(a => a.est === S.filter).sort((a, b) => S.filter === 'NUEVO' ? (b.parado - a.parado) || (a.t - b.t) : S.filter === 'OT ABIERTA' ? ordenOT(a, b) : (b.tAprob || b.tCierre || b.t) - (a.tAprob || a.tCierre || a.t));
   return `<div class="seg">${F.map(([k, t]) => { const n = L.filter(a => a.est === k).length; return `<button type="button" data-f="${k}" aria-pressed="${S.filter === k}">${t} · ${n}</button>`; }).join('')}</div>` +
-    (l.length ? l.map(a => S.filter === 'OT ABIERTA' || S.filter === 'EN REVISIÓN' ? otCard(a, true) : cardAviso(a, a.mec ? `<div class="meta">→ ${esc(a.mec)} · ${esc(a.dec)}</div>` : '')).join('') : '<p class="meta">No hay nada en esta lista.</p>');
+    (l.length ? l.map(a => S.filter === 'OT ABIERTA' || S.filter === 'EN REVISIÓN' ? otCard(a, true) : cardAviso(a, a.mec ? `<div class="meta">→ ${esc(a.mec)} · ${esc(a.dec)}</div>` : '')).join('') : vacio('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', '¡Todo al día!', 'No hay nada en esta lista.'));
 },
 tablero(L) {
   const ab = L.filter(a => a.est === 'NUEVO' || a.est === 'OT ABIERTA');
@@ -387,12 +399,12 @@ misot(L) {
   const F = [['todas', 'Todas', mias], ['hoy', 'Para hoy', hoy], ['venc', 'Vencidas', venc]];
   const f = F.find(x => x[0] === S.otf) || F[0];
   return `<div class="h3">Mis OT</div><div class="seg">${F.map(([k, t, l]) => `<button type="button" data-otf="${k}" aria-pressed="${f[0] === k}">${t} · ${l.length}</button>`).join('')}</div>` +
-    (f[2].length ? f[2].map(a => otCard(a, false)).join('') : `<p class="meta">${mias.length ? 'Nada en este filtro.' : 'No tenés OT pendientes. Cuando Gestión te asigne una, aparece acá.'}</p>`);
+    (f[2].length ? f[2].map(a => otCard(a, false)).join('') : (mias.length ? vacio('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>', 'Nada en este filtro', '') : vacio('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', '¡Todo al día!', 'No tenés OT pendientes. Cuando te asignen una, aparece acá.')));
 },
 hechas(L) {
   if (S.sel) return detalle(L.find(a => a.id === S.sel), 'Terminadas');
   const l = L.filter(a => (a.est === 'CERRADA' || a.est === 'EN REVISIÓN') && (norm(a.mec) === norm(me().n) || norm(a.cerro) === norm(me().n))).sort((a, b) => (b.tCierre || 0) - (a.tCierre || 0));
-  return `<div class="h3">OT terminadas</div>` + (l.length ? l.map(a => `<button class="card" type="button" data-sel="${esc(a.id)}"><div class="k"><span class="id">${esc(a.ot)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.trab)}</div><div class="meta">${fmtD(a.tCierre)} · ${a.est === 'EN REVISIÓN' ? 'esperando aprobación' : 'Ver OT →'}</div></button>`).join('') : '<p class="meta">Todavía no terminaste OT.</p>');
+  return `<div class="h3">OT terminadas</div>` + (l.length ? l.map(a => `<button class="card" type="button" data-sel="${esc(a.id)}"><div class="k"><span class="id">${esc(a.ot)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.trab)}</div><div class="meta">${fmtD(a.tCierre)} · ${a.est === 'EN REVISIÓN' ? 'esperando aprobación' : 'Ver OT →'}</div></button>`).join('') : vacio('<path d="M9 11l3 3L22 4"/>', 'Todavía no terminaste OT', ''));
 },
 ficha() {
   const e = S.ficha && eqById(S.ficha);
@@ -507,7 +519,14 @@ function elegirEq(id, qr) { keep(); S.draft.eq = id; S.draft.qr = !!qr; S.q = ''
 
 /* ---------- eventos ---------- */
 let tt;
-function toast(m) { S.msg = m; chrome(); clearTimeout(tt); tt = setTimeout(() => { S.msg = ''; chrome(); }, 5000); }
+function toast(m) {
+  const t = $('toast'); if (!t) return;
+  const warn = /^(Elegí|Poné|Marcá|Completá|Escribí|Firmá|Pará|Contá|No |Sin |Ese QR)/.test(m);
+  t.className = 'toast ' + (warn ? 'warn' : 'good');
+  t.innerHTML = `<span class="ti">${warn ? '!' : '✓'}</span><span>${esc(m)}</span>`;
+  t.hidden = false; requestAnimationFrame(() => t.classList.add('show'));
+  clearTimeout(tt); tt = setTimeout(() => { t.classList.remove('show'); setTimeout(() => { t.hidden = true; }, 250); }, warn ? 4000 : 5000);
+}
 function keep() {
   const t = $('f-txt'); if (t) S.draft.txt = t.value;
   const lq = $('f-lec'); if (lq) S.draft.lec = lq.value;
@@ -594,7 +613,7 @@ document.addEventListener('click', async e => {
     S.data.ctl = S.data.ctl || {}; S.data.ctl[e.id] = {t: Date.now(), por: me().n, km: +c.km}; sv('mp_data', S.data);
     const nov = novedadesCk(c); S.ckHecho = {c: JSON.parse(JSON.stringify(c)), nov};
     S.ck = blankCk();
-    S.res = `<div class="ok"><b>Control registrado ✓</b><p>${esc(e.n)} · ${nf(c.km)} km${S.online ? '' : '<br>No hay señal: se envía solo cuando vuelva la conexión.'}</p></div>` +
+    S.res = `<div class="ok">${OKANIM}<b>Control registrado</b><p>${esc(e.n)} · ${nf(c.km)} km${S.online ? '' : '<br>No hay señal: se envía solo cuando vuelva la conexión.'}</p></div>` +
       (nov.length ? `<div class="card" style="margin-top:12px"><b>Marcaste novedades</b>${nov.map(x => `<div class="meta" style="margin-top:4px">• ${esc(x)}</div>`).join('')}<p class="meta" style="margin:8px 0 0">Si hace falta que Mantenimiento lo revise, generá el aviso con estos datos.</p><button class="go" type="button" data-ctlaviso>Generar aviso de falla</button></div>` : '') +
       `<button class="ghost" type="button" data-tab="inicio">Volver al inicio</button>`;
     return draw();
@@ -622,7 +641,7 @@ document.addEventListener('click', async e => {
     t.disabled = true;
     const it = await encolar('aviso', {eqId: eq.id, eq: eq.n, falla: dr.falla, parado: dr.parado === 'si', txt: dr.txt.trim(), lec: dr.lec, fotos: dr.fotos, t: Date.now()});
     S.recent = eq.id; sv('mp_recent', eq.id); S.draft = blank();
-    S.res = `<div class="ok"><b>Aviso cargado</b><p>${S.online ? 'Se está enviando a Mantenimiento' + (dr.parado === 'si' ? ' como urgente' : '') + '.' : 'No hay señal: quedó guardado en el celular y se envía solo cuando vuelva la conexión.'}</p></div><button class="ghost" type="button" data-tab="${role() === 'rep' ? 'mios' : TABS[role()][0][0]}">Ver mis avisos</button><button class="go" type="button" data-tab="nuevo">Cargar otro aviso</button>`;
+    S.res = `<div class="ok">${OKANIM}<b>Aviso cargado</b><p>${S.online ? 'Se está enviando a Mantenimiento' + (dr.parado === 'si' ? ' como urgente' : '') + '.' : 'No hay señal: quedó guardado en el celular y se envía solo cuando vuelva la conexión.'}</p></div><button class="ghost" type="button" data-tab="${role() === 'rep' ? 'mios' : TABS[role()][0][0]}">Ver mis avisos</button><button class="go" type="button" data-tab="nuevo">Cargar otro aviso</button>`;
     return draw();
   }
   if (t.id === 'mkot') {
