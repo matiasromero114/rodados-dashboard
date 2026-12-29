@@ -144,7 +144,8 @@ function draw(keepScroll, bg) {
   const logged = !!S.ses;
   $('top').hidden = !logged; $('tabs').hidden = !logged;
   chrome();
-  if (!logged) { $('view').innerHTML = login(); return; }
+  document.querySelector('.app').classList.toggle('in', logged);
+  if (!logged) { $('view').className = 'body vlog'; $('view').innerHTML = login(); return; }
   const tabs = TABS[role()];
   const cur = SUB.includes(S.tab) ? 'inicio' : S.tab;
   if (!tabs.some(t => t[0] === cur)) S.tab = tabs[0][0];
@@ -154,6 +155,7 @@ function draw(keepScroll, bg) {
   $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}><span class="tic">${TABICO[k] || ''}${badge[k] ? `<i>${badge[k]}</i>` : ''}</span>${l}</button>`).join('');
   const v = $('view'), y = v.scrollTop;
   if (bg && document.activeElement && v.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // no pisar lo que escribe
+  v.className = 'body ' + (!S.res && !S.sel && !S.tform && ['inicio', 'mios', 'misot', 'hechas', 'bandeja', 'tablero'].includes(S.tab) ? 'vl' : 'vf');
   v.innerHTML = S.res || (!(S.data.equipos || []).length && syncing ? SKEL : V[S.tab](L));
   initFirma();
   v.scrollTop = keepScroll ? y : 0;

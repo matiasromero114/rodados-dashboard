@@ -160,6 +160,28 @@ button.card.oc{border-left-width:5px}
 .okanim{display:block;margin:0 auto 8px}.okanim circle{stroke:var(--g);stroke-width:3;stroke-dasharray:151;stroke-dashoffset:151;animation:okc .5s ease-out forwards}
 .okanim path{stroke:var(--g);stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36;stroke-dashoffset:36;animation:okc .35s .45s ease-out forwards}
 @keyframes okc{to{stroke-dashoffset:0}}
+/* ---------- computadora / tablet apaisada ---------- */
+@media (min-width:900px){
+body{background:var(--bg)}
+.app{max-width:none;box-shadow:none;display:grid;grid-template-columns:240px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr)}
+.app>*{grid-column:1/-1}
+.appbar{padding:10px 28px}.appbar img{height:40px}.appbar b{font-size:17px}
+.top{padding:8px 28px;font-size:14px}
+.banner{padding:8px 28px}
+.app.in .tabs{position:static;grid-column:1;grid-row:4;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--line);padding:18px 12px;overflow-y:auto}
+.app.in .tabs button{flex:none;display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;text-align:left;padding:10px 14px;border-radius:12px;min-height:48px;font-size:15px}
+.app.in .tabs button[aria-current=page]{background:var(--g2);box-shadow:inset 3px 0 0 var(--g)}
+.app.in .tabs .tic{display:inline-block;margin-right:12px}.app.in .tabs .tic~*{margin:0}
+.app.in .body{grid-column:2;grid-row:4}
+.body{padding:26px 36px 48px;background:var(--bg)}
+.body.vf{padding-left:max(36px,calc(50% - 400px));padding-right:max(36px,calc(50% - 400px))}
+.body.vl{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-content:start}
+.body.vl>*{grid-column:1/-1;margin-bottom:0}
+.body.vl>.card,.body.vl>.big,.body.vl>button.card{grid-column:auto;margin:0}
+.body.vlog{padding-left:max(36px,calc(50% - 240px));padding-right:max(36px,calc(50% - 240px))}
+.toast{left:auto;right:28px;bottom:28px;width:420px}
+.ulist{max-height:52vh}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.okanim circle,.okanim path{stroke-dashoffset:0}}
 </style>
 </head>
@@ -172,7 +194,7 @@ button.card.oc{border-left-width:5px}
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 </div>
-<script src="config.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="config.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
