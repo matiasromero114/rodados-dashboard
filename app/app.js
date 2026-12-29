@@ -15,6 +15,19 @@ const ago = t => { const m = (Date.now() - t) / 60000; return m < 60 ? Math.max(
 const isoDay = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
+const FICO = {
+  'Fuga de fluidos': '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  'Ruido anormal': '<path d="M4 10v4h4l5 4V6l-5 4z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+  'Frenos': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M6.5 6.5a8 8 0 0 0 0 11"/>',
+  'Motor': '<path d="M3 10h2V8h4V6h5v2h3l2 3h2v5h-2v2H8l-2-2H3z"/>',
+  'Hidráulico': '<path d="M3 8h10v8H3z"/><path d="M13 12h7M20 8v8"/>',
+  'Cubiertas': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/>',
+  'Eléctrico/electrónico': '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  'Neumático (aire)': '<path d="M3 8h10a3 3 0 1 0-3-3M3 12h14a3 3 0 1 1-3 3M3 16h6"/>',
+  'Mecánica': '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  'Falla múltiple': '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  'Otro': '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+};
 const FALLAS = ['Fuga de fluidos', 'Ruido anormal', 'Frenos', 'Motor', 'Hidráulico', 'Cubiertas', 'Eléctrico/electrónico', 'Neumático (aire)', 'Mecánica', 'Falla múltiple', 'Otro'];
 const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C · mejora o detalle'};
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
@@ -404,7 +417,7 @@ ${canScan ? '<button class="go" style="margin-top:0" type="button" id="scan">Esc
 ${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Último que usaste</div><div class="egrid" style="margin-top:6px">${eqCard(eqById(S.recent), 'data-eq')}</div>` : ''}
 <div id="eqlist">${eqList()}</div>`}
 ${e && e.med ? `<label for="f-lec">${lecLabel(e)} <span class="note">(opcional)</span></label><input id="f-lec" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero" value="${esc(d.lec)}">${lecHint(e)}` : ''}
-<label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
+<label>Tipo de falla</label><div class="fgrid">${FALLAS.map(f => `<button type="button" class="fcard" data-falla="${f}" aria-pressed="${d.falla === f}"><span class="fico">${svg(FICO[f] || FICO.Otro)}</span><span>${f.replace('/', '/<wbr>')}</span></button>`).join('')}</div>
 <label>¿El equipo puede seguir trabajando?</label><div class="chips"><button type="button" data-par="no" aria-pressed="${d.parado === 'no'}">Sí, con alerta</button><button type="button" data-par="si" aria-pressed="${d.parado === 'si'}">No, está parado</button></div>
 <label for="f-txt">Descripción de la falla</label><textarea id="f-txt" placeholder="Ej.: pérdida de aceite debajo del motor">${esc(d.txt)}</textarea>
 <label>Fotos (opcional, hasta 3)</label>

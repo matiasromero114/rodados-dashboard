@@ -135,7 +135,14 @@ button.card.oc{border-left-width:5px}
 .etx{flex:1;min-width:0}.etx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.etx small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .epl{flex:none;font-size:11.5px;font-weight:700;border-radius:99px;padding:3px 9px;white-space:nowrap}
 .eg{background:#dcefe3;color:#1d5a36}.ea{background:#fdf0d5;color:#7a4b00}.er{background:#fde3df;color:#9b1c13}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fcard>span:last-child{min-width:0;overflow-wrap:break-word}
+.fcard{display:flex;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:9px 10px;min-height:56px;font-size:14px;font-weight:600;line-height:1.2}
+.fico{flex:none;width:36px;height:36px;border-radius:10px;background:var(--g2);color:var(--g);display:flex;align-items:center;justify-content:center}
+.fcard[aria-pressed=true]{border-color:var(--g);background:#eaf3ee;box-shadow:inset 0 0 0 1px var(--g);color:#1f4a35}
+.fcard[aria-pressed=true] .fico{background:var(--g);color:#fff}
 @media (hover:hover){
+.fcard:hover{border-color:var(--g)}
 .ecard:hover{border-color:var(--g);background:#f3f8f5}.ecard:hover b{color:#27503c}.efl button:hover{border-color:var(--g)}
 .big:hover,button.card:hover{border-color:var(--g);background:#eef4f0}
 .big:hover{border-left-color:var(--g)}button.card:not(.oc):hover{border-left-color:var(--g)}
@@ -193,6 +200,7 @@ body{background:var(--bg)}
 .toast{left:auto;right:28px;bottom:28px;width:420px}
 .ulist{max-height:52vh}
 .efl{flex-wrap:wrap;overflow:visible}
+.fgrid{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.okanim circle,.okanim path{stroke-dashoffset:0}}
 </style>
@@ -206,7 +214,7 @@ body{background:var(--bg)}
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 </div>
-<script src="config.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="config.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
