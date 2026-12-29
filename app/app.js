@@ -21,7 +21,8 @@ const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en
 const TABS = {
   rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
   mec: [['inicio', 'Inicio'], ['misot', 'Mis OT'], ['tareas', 'Tareas'], ['hechas', 'Terminadas']],
-  ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']]
+  ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']],
+  ver: [['inicio', 'Inicio'], ['mios', 'Mis avisos'], ['bandeja', 'Gestión'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Recibido, esperando OT', 'OT ABIERTA': 'En reparación', 'EN REVISIÓN': 'Terminado, en revisión', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
 
@@ -151,7 +152,7 @@ function draw(keepScroll, bg) {
   if (!tabs.some(t => t[0] === cur)) S.tab = tabs[0][0];
   $('who').textContent = `${me().n} · ${me().rol}`;
   const L = avisos();
-  const badge = {tareas: S.tarea ? '●' : 0, mios: novedades(L).length, bandeja: L.filter(a => a.est === 'NUEVO' || a.est === 'EN REVISIÓN').length, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
+  const badge = {tareas: S.tarea ? '●' : 0, mios: novedades(L).length, bandeja: role() === 'ges' ? L.filter(a => a.est === 'NUEVO' || a.est === 'EN REVISIÓN').length : 0, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
   $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}><span class="tic">${TABICO[k] || ''}${badge[k] ? `<i>${badge[k]}</i>` : ''}</span>${l}</button>`).join('');
   const v = $('view'), y = v.scrollTop;
   if (bg && document.activeElement && v.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // no pisar lo que escribe
@@ -342,7 +343,7 @@ inicio() {
   return `<div class="h3">Hola, ${esc(me().n.split(' ')[0])}</div><p class="meta" style="margin:-6px 0 12px">¿Qué querés hacer?</p>
 ${e && S.draft.qr ? `<div class="card"><div class="meta">Equipo leído por QR</div><div class="eq">${esc(e.n)}</div></div>` : ''}
 <button class="big" type="button" data-go="nuevo"><span class="bi a">${ico('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>')}</span><span><b>Aviso de falla</b><small>Algo no anda en un equipo: avisale a Mantenimiento</small></span></button>
-${(() => { const n = role() === 'rep' ? novedades(avisos()).length : 0; return n ? `<button class="card" type="button" data-tab="mios" style="background:#e8f1ec;border-color:#b9d3c3"><b>🔔 ${n} ${n > 1 ? 'novedades' : 'novedad'} en tus avisos</b><div class="meta">Tocá para ver cómo van</div></button>` : ''; })()}
+${(() => { const n = ['rep', 'ver'].includes(role()) ? novedades(avisos()).length : 0; return n ? `<button class="card" type="button" data-tab="mios" style="background:#e8f1ec;border-color:#b9d3c3"><b>🔔 ${n} ${n > 1 ? 'novedades' : 'novedad'} en tus avisos</b><div class="meta">Tocá para ver cómo van</div></button>` : ''; })()}
 <button class="big" type="button" data-go="control"><span class="bi g">${ico('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>')}</span><span><b>Control semanal</b><small>Camionetas: kilometraje, fluidos y estado general</small></span></button>
 <button class="big" type="button" data-go="ficha"><span class="bi n">${ICO.ficha}</span><span><b>Ficha de un equipo</b><small>Estado, horómetro o km, service e historial</small></span></button>
 ${mias.length ? `<div class="meta" style="margin:16px 0 6px;font-weight:600">Tus camionetas</div>` + mias.map(c => `<button class="card" type="button" data-ckgo="${esc(c.id)}"><div class="k"><span class="eq" style="font-size:15px">${esc(c.n)}</span>${estadoCtl(c)}</div><div class="meta">${ultCtl(c) ? 'Último control: ' + fmtD(ultCtl(c).t) + ' · ' + esc(ultCtl(c).por) : 'Sin controles cargados'}</div></button>`).join('') : ''}`;
@@ -409,6 +410,7 @@ bandeja(L) {
   if (S.sel) {
     const a = L.find(x => x.id === S.sel);
     if (!a) { S.sel = null; return V.bandeja(L); }
+    if (role() !== 'ges') return detalle(a, 'Gestión');
     if (a.est === 'NUEVO') return gestion(a);
     if (a.est === 'EN REVISIÓN' && !a.pend) return revision(a);
     if (a.est === 'OT ABIERTA' && S.cerrando) return cerrar(a, 'Bandeja');
