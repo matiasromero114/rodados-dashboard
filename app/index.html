@@ -125,7 +125,18 @@ button:active:not(:disabled),a.go:active{transform:scale(.98)}
 button.card{position:relative;border-width:1.5px;border-left:5px solid var(--line);padding-right:36px}
 button.card.oc{border-left-width:5px}
 .big .bi{transition:background-color .15s,color .15s}
+.efl{display:flex;gap:6px;overflow-x:auto;margin:12px 0 10px;padding-bottom:2px;scrollbar-width:none}
+.efl button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 13px;min-height:38px;font-size:13px;font-weight:600;color:var(--mut)}
+.efl button i{font-style:normal;font-weight:500;opacity:.75;margin-left:2px}
+.efl button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.ecard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:64px}
+.eico{flex:none;width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.etx{flex:1;min-width:0}.etx b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.etx small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.epl{flex:none;font-size:11.5px;font-weight:700;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.eg{background:#dcefe3;color:#1d5a36}.ea{background:#fdf0d5;color:#7a4b00}.er{background:#fde3df;color:#9b1c13}
 @media (hover:hover){
+.ecard:hover{border-color:var(--g);background:#f3f8f5}.ecard:hover b{color:#27503c}.efl button:hover{border-color:var(--g)}
 .big:hover,button.card:hover{border-color:var(--g);background:#eef4f0}
 .big:hover{border-left-color:var(--g)}button.card:not(.oc):hover{border-left-color:var(--g)}
 .big:hover::after,button.card:hover::after{transform:translate(4px,-50%) rotate(45deg);border-color:var(--g)}
@@ -181,6 +192,7 @@ body{background:var(--bg)}
 .body.vlog{padding-left:max(36px,calc(50% - 240px));padding-right:max(36px,calc(50% - 240px))}
 .toast{left:auto;right:28px;bottom:28px;width:420px}
 .ulist{max-height:52vh}
+.efl{flex-wrap:wrap;overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.okanim circle,.okanim path{stroke-dashoffset:0}}
 </style>
@@ -194,7 +206,7 @@ body{background:var(--bg)}
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 </div>
-<script src="config.js?v=21"></script>
-<script src="app.js?v=21"></script>
+<script src="config.js?v=22"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

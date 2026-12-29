@@ -193,11 +193,43 @@ const misEquipos = () => { const ar = norm(me() && me().area); const l = S.data.
 const grupos = () => { const m = new Map(); for (const e of misEquipos()) { if (!m.has(e.g)) m.set(e.g, []); m.get(e.g).push(e); } return [...m]; };
 const eqById = id => (S.data.equipos || []).find(e => norm(e.id) === norm(id));
 
-function eqList() {
-  const q = norm(S.q);
-  const out = grupos().map(([g, l]) => { l = l.filter(e => !q || norm(e.n + e.id + e.loc + e.g).includes(q)); return l.length ? `<div class="meta" style="margin:12px 0 6px;font-weight:600">${esc(g)}</div><div class="chips">${l.map(e => `<button type="button" data-eq="${esc(e.id)}">${esc(e.n)}</button>`).join('')}</div>` : ''; }).join('');
-  return out || '<p class="meta">No encontré ese equipo. Probá con la patente o el modelo.</p>';
+
+/* ---------- tarjetas de equipos ---------- */
+const EQICO = {
+  cam: '<path d="M2 6h12v10H2z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>',
+  cta: '<path d="M2 15v-3l2-4h7l2 4h7l2 3v1H2z"/><circle cx="6.5" cy="16.5" r="2"/><circle cx="17.5" cy="16.5" r="2"/>',
+  pal: '<path d="M2 16V11h4l2-4h4v9"/><path d="M12 10l5-3 5 7h-6"/><circle cx="5" cy="17" r="2"/><circle cx="11" cy="17" r="2"/>',
+  aut: '<path d="M4 17V7h5l3 6v4"/><path d="M16 3v15h6"/><circle cx="6" cy="18" r="2"/><circle cx="12" cy="18" r="2"/>',
+  tra: '<circle cx="7" cy="15" r="5"/><circle cx="19" cy="17" r="3"/><path d="M5 10V4h6l1 6h8v5"/>',
+  otr: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+};
+const eqIco = e => { const g = norm(e.g); return EQICO[/camioneta/.test(g) ? 'cta' : /camion/.test(g) ? 'cam' : /pala|topad/.test(g) ? 'pal' : /autoel/.test(g) ? 'aut' : /tractor|agro/.test(g) ? 'tra' : 'otr']; };
+function eqEstado(e) {
+  const ab = (S.data.avisos || []).filter(a => norm(a.eqId) === norm(e.id) && ['NUEVO', 'OT ABIERTA', 'EN REVISIÓN'].includes(a.est));
+  const est = norm(e.est), rest = e.prox && e.lec ? e.prox - e.lec : null, cerca = e.med === 'Km' ? 1000 : 50;
+  if (/fuera|parad/.test(est) || ab.some(a => a.parado)) return ['r', /fuera/.test(est) ? 'Fuera de uso' : 'Parado'];
+  if (ab.some(a => a.est === 'OT ABIERTA')) return ['a', 'OT abierta'];
+  if (ab.length) return ['a', 'Aviso abierto'];
+  if (rest != null && rest < 0) return ['a', 'Service vencido'];
+  if (rest != null && rest < cerca) return ['a', 'Service cerca'];
+  if (/alerta/.test(est)) return ['a', 'Con alerta'];
+  return ['g', 'Operativo'];
 }
+function eqCard(e, attr) {
+  const [c, t] = eqEstado(e), sub = [e.asig && esCamioneta(e) ? e.asig : e.loc, e.lec ? nf(e.lec) + ' ' + unidad(e) : ''].filter(Boolean).join(' · ');
+  return `<button type="button" class="ecard" ${attr}="${esc(e.id)}"><span class="eico e${c}">${svg(eqIco(e))}</span><span class="etx"><b>${esc(e.n)}</b><small>${esc(sub || e.g)}</small></span><span class="epl e${c}">${t}</span></button>`;
+}
+function eqPicker(q, attr, vacioTxt) {
+  q = norm(q);
+  const gs = grupos(), sel = gs.some(([g]) => g === S.eqg) ? S.eqg : '';
+  const match = e => !q || norm(e.n + e.id + e.loc + e.g + (e.asig || '')).includes(q);
+  const tot = gs.reduce((n, [, l]) => n + l.filter(match).length, 0);
+  const chips = gs.length > 1 ? `<div class="efl">${[['', 'Todos', tot], ...gs.map(([g, l]) => [g, g, l.filter(match).length])].map(([k, l, n]) => `<button type="button" data-eqg="${esc(k)}" aria-pressed="${k === sel}">${esc(l)} <i>${n}</i></button>`).join('')}</div>` : '';
+  const l = gs.filter(([g]) => !sel || g === sel).flatMap(([, l]) => l).filter(match);
+  return chips + (l.length ? `<div class="egrid">${l.map(e => eqCard(e, attr)).join('')}</div>` : `<p class="meta">${vacioTxt}</p>`);
+}
+
+function eqList() { return eqPicker(S.q, 'data-eq', 'No encontré ese equipo. Probá con la patente o el modelo.'); }
 
 function cardAviso(a, extra = '') {
   return `<button class="card" type="button" data-sel="${esc(a.id === 'Sin enviar' ? '' : a.id)}" ${a.id === 'Sin enviar' ? 'disabled' : ''}><div class="k"><span class="id">${esc(a.id)}${a.ot ? ' → ' + esc(a.ot) : ''}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)}${a.parado ? ' · <b style="color:var(--a)">equipo parado</b>' : ''} · ${esc(a.por)} · hace ${ago(a.t)}</div>${extra}</button>`;
@@ -231,7 +263,7 @@ function fallaDeNovedades(c) {
 }
 function ckList() {
   const q = norm(S.kq), l = camionetas().filter(e => !q || norm(e.n + e.asig).includes(q));
-  return l.length ? `<div class="chips">${l.map(e => `<button type="button" data-keq="${esc(e.id)}">${esc(e.n)}</button>`).join('')}</div>` : '<p class="meta">No encontré esa camioneta.</p>';
+  return l.length ? `<div class="egrid">${l.map(e => eqCard(e, 'data-keq')).join('')}</div>` : '<p class="meta">No encontré esa camioneta.</p>';
 }
 
 function ordenOT(a, b) { return (a.obj || 9e15) - (b.obj || 9e15) || (a.crit || 'Z').localeCompare(b.crit || 'Z'); }
@@ -248,11 +280,7 @@ ${a.rev ? `<div class="note" style="color:#9a6700">Devuelta: ${esc(a.rev)}</div>
 <div class="k" style="margin-top:4px">${a.est === 'EN REVISIÓN' ? `<span class="meta">Terminó ${esc(a.cerro)} · ${fmt(a.tCierre)}</span>` : vence(a)}${tm ? `<span class="pill pR">${tm.start ? '● En curso' : 'Pausada'}</span>` : '<span class="meta">›</span>'}</div></button>`;
 }
 const estPill = s => { s = String(s || '').toUpperCase(); return !s ? '' : s.includes('FUERA') ? '<span class="pill pP">Fuera de uso</span>' : s.includes('ALERTA') ? '<span class="pill pB">En alerta</span>' : s.includes('RELEV') ? '<span class="pill pS">En relevamiento</span>' : '<span class="pill pOk">Disponible</span>'; };
-function fichaList() {
-  const q = norm(S.fq);
-  const out = grupos().map(([g, l]) => { l = l.filter(e => !q || norm(e.n + e.id + e.loc + e.g).includes(q)); return l.length ? `<div class="meta" style="margin:12px 0 6px;font-weight:600">${esc(g)}</div><div class="chips">${l.map(e => `<button type="button" data-ficha="${esc(e.id)}">${esc(e.n)}</button>`).join('')}</div>` : ''; }).join('');
-  return out || '<p class="meta">No encontré ese equipo.</p>';
-}
+function fichaList() { return eqPicker(S.fq, 'data-ficha', 'No encontré ese equipo.'); }
 const ICO = {
   alerta: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>',
   check: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
@@ -351,7 +379,7 @@ ${mias.length ? `<div class="meta" style="margin:16px 0 6px;font-weight:600">Tus
 control() {
   const c = S.ck, e = c.eq && eqById(c.eq), mias = misCamionetas();
   if (!e) return `<button class="back" type="button" data-tab="inicio">← Inicio</button><div class="h3">Control semanal</div>
-${mias.length ? `<label>Tus camionetas</label><div class="chips">${mias.map(m => `<button type="button" data-keq="${esc(m.id)}">${esc(m.n)}</button>`).join('')}</div>` : ''}
+${mias.length ? `<label>Tus camionetas</label><div class="egrid">${mias.map(m => eqCard(m, 'data-keq')).join('')}</div>` : ''}
 <label for="k-q">${mias.length ? 'Otra camioneta' : '¿Qué camioneta?'}</label><input id="k-q" type="search" placeholder="Patente, modelo o usuario" value="${esc(S.kq || '')}" autocomplete="off">
 <div id="klist" style="margin-top:10px">${ckList()}</div>`;
   const u = ultCtl(e), row = (lbl, opts, key, i) => `<div style="margin-top:10px"><div class="meta" style="font-weight:600;margin-bottom:6px">${lbl}</div><div class="chips">${opts.map(o => `<button type="button" data-${key}="${i}|${esc(o)}" aria-pressed="${c[key][i] === o}">${o}</button>`).join('')}</div></div>`;
@@ -373,7 +401,7 @@ ${e ? `<div class="card"><div class="k"><div><div class="meta">${d.qr ? 'Equipo 
 <label>¿Qué equipo?</label>
 ${canScan ? '<button class="go" style="margin-top:0" type="button" id="scan">Escanear QR del equipo</button><p class="meta" style="text-align:center;margin:10px 0 4px">o buscalo en la lista</p>' : '<p class="meta" style="margin:0 0 8px">Si el equipo tiene QR, leelo con la cámara del celular. Si no, buscalo acá:</p>'}
 <input id="f-q" type="search" placeholder="Escribí patente, modelo o finca" value="${esc(S.q)}" autocomplete="off">
-${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Último que usaste</div><div class="chips" style="margin-top:4px"><button type="button" data-eq="${esc(S.recent)}">${esc(eqById(S.recent).n)}</button></div>` : ''}
+${S.recent && eqById(S.recent) ? `<div class="meta" style="margin-top:10px">Último que usaste</div><div class="egrid" style="margin-top:6px">${eqCard(eqById(S.recent), 'data-eq')}</div>` : ''}
 <div id="eqlist">${eqList()}</div>`}
 ${e && e.med ? `<label for="f-lec">${lecLabel(e)} <span class="note">(opcional)</span></label><input id="f-lec" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero" value="${esc(d.lec)}">${lecHint(e)}` : ''}
 <label>Tipo de falla</label><div class="chips">${FALLAS.map(f => `<button type="button" data-falla="${f}" aria-pressed="${d.falla === f}">${f}</button>`).join('')}</div>
@@ -606,6 +634,7 @@ async function entrar() {
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
+  if ('eqg' in d) { S.eqg = d.eqg; const box = $('eqlist') || $('fqlist'); if (box) box.innerHTML = $('eqlist') ? eqList() : fichaList(); return; }
   if (S.res && (d.tab || d.go || 'ctlaviso' in d)) S.res = null;
   if (d.lu) { S.lu = d.lu; S.pin = ''; S.msg = ''; S.lq = ''; return draw(); }
   if (t.id === 'l-cambiar') { S.lu = ''; S.pin = ''; S.msg = ''; draw(); const q = $('l-q'); if (q) q.focus(); return; }
