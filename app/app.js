@@ -431,7 +431,7 @@ tablero(L) {
 <div class="two"><div class="kpi"><b>${ab.length}</b><span>abiertos · ${ab.filter(a => a.parado).length} con equipo parado</span></div><div class="kpi"><b>${venc}</b><span>OT vencidas (pasó la fecha objetivo)</span></div>
 <div class="kpi"><b>${n1(hOt)} h</b><span>de aviso a OT (promedio)</span></div><div class="kpi"><b>${n1(dCi)} d</b><span>de OT a cierre (promedio)</span></div></div>
 <div class="card" style="margin-top:10px"><b>Abiertos por criticidad</b>${['A', 'B', 'C'].map(c => `<div class="k meta" style="margin-top:8px"><span>${CRIT[c]}</span><span class="pill p${c}">${ab.filter(a => a.crit === c).length}</span></div>`).join('')}<div class="k meta" style="margin-top:8px"><span>Sin clasificar</span><span class="pill pS">${ab.filter(a => !a.crit).length}</span></div></div>
-<div class="card"><b>OT abiertas por mecánico</b>${Object.keys(mec).length ? Object.entries(mec).map(([m, n]) => `<div class="k meta" style="margin-top:8px"><span>${esc(m || 'Sin asignar')}</span><b>${n}</b></div>`).join('') : '<div class="meta" style="margin-top:6px">Ninguna.</div>'}<div class="meta" style="margin-top:10px">Horas-hombre en OT cerradas: <b>${n1(hs)} h</b></div></div>
+<div class="card"><b>OT abiertas por responsable</b>${Object.keys(mec).length ? Object.entries(mec).map(([m, n]) => `<div class="k meta" style="margin-top:8px"><span>${esc(m || 'Sin asignar')}</span><b>${n}</b></div>`).join('') : '<div class="meta" style="margin-top:6px">Ninguna.</div>'}<div class="meta" style="margin-top:10px">Horas-hombre en OT cerradas: <b>${n1(hs)} h</b></div></div>
 <div class="card"><b>Equipos con más avisos</b>${top.length ? top.map(([e, n]) => `<div class="meta" style="margin-top:8px">${esc(e)} · ${n}</div><div class="bar"><i style="width:${n / mx * 100}%;background:var(--a)"></i></div>`).join('') : '<div class="meta" style="margin-top:6px">Todavía no hay avisos.</div>'}</div>
 ${(() => { const ms = S.data.mecanicos || []; if (!ms.length) return ''; const d7 = Date.now() - 7 * 864e5;
   const rows = ms.map(m => ({m, h: horasMec(m.n, d7)})), mx = Math.max(1, ...rows.map(r => r.h.ot + r.h.otras));
@@ -482,14 +482,16 @@ ${h.length ? h.map(x => `<div class="card" style="padding:10px 12px"><div class=
 function gestion(a) {
   const e = eqById(a.eqId) || {};
   const mecs = (S.data.mecanicos || []).slice().sort((x, y) => ((y.area === e.area) - (x.area === e.area)));
-  const g = S.gdraft && S.gdraft.id === a.id ? S.gdraft : (S.gdraft = {id: a.id, crit: a.parado ? 'A' : '', estHoja: a.parado ? 'fuera' : 'sin', dec: DEC[0], mec: mecs[0] ? mecs[0].n : '', obj: ''});
+  const g = S.gdraft && S.gdraft.id === a.id ? S.gdraft : (S.gdraft = {id: a.id, crit: a.parado ? 'A' : '', estHoja: a.parado ? 'fuera' : 'sin', dec: DEC[0], mec: mecs[0] ? mecs[0].n : '', prov: '', obj: ''});
+  const ext = g.dec === 'Proveedor externo';
+  const provs = [...new Set(avisos().map(x => String(x.mec || '')).filter(m => /^Proveedor: /.test(m)).map(m => m.slice(11)))].sort();
   if (!g.obj) { const d = new Date(); d.setDate(d.getDate() + ({A: 0, B: 2, C: 7}[g.crit] ?? 2)); g.obj = isoDay(d); }
   return `<button class="back" type="button" data-back>← Bandeja</button>
 <div class="card"><div class="k"><span class="id">${esc(a.id)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)}${a.parado ? ' · <b style="color:var(--a)">equipo parado</b>' : ''} · ${esc(a.por)} · ${fmt(a.t)}</div><p style="margin:8px 0 0;white-space:pre-wrap">${esc(a.txt || '(sin comentario)')}</p>${a.fotos ? `<div class="meta" style="margin-top:6px">${fotosLinks(a.fotos)}</div>` : ''}</div>
 ${a.pend ? '<p class="meta">Este aviso todavía no llegó al servidor.</p>' : `
 <label>Criticidad</label><div class="chips">${Object.entries(CRIT).map(([k, t]) => `<button type="button" data-crit="${k}" aria-pressed="${g.crit === k}">${t}</button>`).join('')}</div>
 <label for="g-dec">Decisión</label><select id="g-dec">${DEC.map(o => `<option ${o === g.dec ? 'selected' : ''}>${o}</option>`).join('')}</select>
-<label for="g-mec">Mecánico responsable</label><select id="g-mec">${mecs.map(m => `<option ${m.n === g.mec ? 'selected' : ''} value="${esc(m.n)}">${esc(m.n)} · ${esc(m.area)}</option>`).join('')}</select>
+${ext ? `<label for="g-prov">Proveedor que lo resuelve</label><input id="g-prov" list="g-provs" placeholder="Ej.: Concesionario, gomería, taller eléctrico…" value="${esc(g.prov)}"><datalist id="g-provs">${provs.map(p => `<option value="${esc(p)}">`).join('')}</datalist><div class="note" style="margin-top:6px">No se asigna a ningún mecánico. La OT queda a cargo de Mantenimiento: cuando el proveedor termine, abrila desde la Bandeja y tocá <b>Cerrar esta OT</b>.</div>` : `<label for="g-mec">Mecánico responsable</label><select id="g-mec">${mecs.map(m => `<option ${m.n === g.mec ? 'selected' : ''} value="${esc(m.n)}">${esc(m.n)} · ${esc(m.area)}</option>`).join('')}</select>`}
 <label for="g-obj">Fecha objetivo</label><input id="g-obj" type="date" value="${g.obj}">
 <label>Estado del equipo en la planilla</label><div class="chips">${[['sin', 'Sin cambios'], ['alerta', 'En alerta'], ['fuera', 'Fuera de uso']].map(([k, t]) => `<button type="button" data-esth="${k}" aria-pressed="${g.estHoja === k}">${t}</button>`).join('')}</div>${e.est ? `<div class="note" style="margin-top:6px">Hoy figura: <b>${esc(e.est)}</b></div>` : ''}
 <button class="go" type="button" id="mkot">${g.dec === 'Descartar' ? 'Descartar aviso' : 'Crear OT'}</button>`}`;
@@ -527,7 +529,7 @@ ${seguimiento(a)}
 ${a.fotos ? `<dt>Fotos aviso</dt><dd>${fotosLinks(a.fotos)}</dd>` : ''}
 <dt>Estado</dt><dd>${esc(EST_TXT[a.est] || a.est)}${a.pend ? ' (sin enviar)' : ''}</dd>
 ${a.crit ? `<dt>Criticidad</dt><dd>${CRIT[a.crit] || esc(a.crit)}</dd>` : ''}${a.dec ? `<dt>Decisión</dt><dd>${esc(a.dec)}${a.ges ? ' · ' + esc(a.ges) + ' · ' + fmt(a.tOt) : ''}</dd>` : ''}
-${a.mec ? `<dt>Mecánico</dt><dd>${esc(a.mec)}${a.obj ? ' · para el ' + fmtD(a.obj) : ''}</dd>` : ''}
+${a.mec ? `<dt>${/^Proveedor: /.test(a.mec) ? 'Responsable' : 'Mecánico'}</dt><dd>${esc(a.mec)}${a.obj ? ' · para el ' + fmtD(a.obj) : ''}</dd>` : ''}
 ${trab ? `<dt>Trabajo</dt><dd>${esc(a.trab)}</dd><dt>Tiempo</dt><dd>${esc(a.horas || '—')} h · ${esc(a.pers || 1)} persona${+a.pers > 1 ? 's' : ''}</dd><dt>Repuestos</dt><dd>${esc(a.rep || '—')}</dd><dt>Horómetro / km</dt><dd>${esc(a.hor || '—')}</dd><dt>Estado final</dt><dd>${esc(a.estFin)}</dd><dt>Terminó</dt><dd>${esc(a.cerro)} · ${fmt(a.tCierre)}</dd>${a.aprobo ? `<dt>Aprobó</dt><dd>${esc(a.aprobo)} · ${fmt(a.tAprob)}</dd>` : ''}${a.fotosC ? `<dt>Fotos trabajo</dt><dd>${fotosLinks(a.fotosC)}</dd>` : ''}` : ''}</dl></div>
 ${cerrada && a.pdf ? `<a class="go noprint" style="display:block;text-align:center;text-decoration:none" href="${esc(a.pdf)}" target="_blank" rel="noopener">Ver PDF de la OT</a>` : ''}
 ${cerrada ? '<button class="ghost noprint" type="button" id="print">Imprimir esta pantalla</button>' : ''}
@@ -582,7 +584,7 @@ function keep() {
   const lq = $('f-lec'); if (lq) S.draft.lec = lq.value;
   const kk = $('k-km'); if (kk) S.ck.km = kk.value;
   const ko = $('k-obs'); if (ko) S.ck.obs = ko.value;
-  const g = S.gdraft; if (g && $('g-dec')) { g.dec = $('g-dec').value; g.mec = $('g-mec') ? $('g-mec').value : ''; g.obj = $('g-obj').value; }
+  const g = S.gdraft; if (g && $('g-dec')) { g.dec = $('g-dec').value; if ($('g-mec')) g.mec = $('g-mec').value; if ($('g-prov')) g.prov = $('g-prov').value.trim(); g.obj = $('g-obj').value; }
 }
 function salir(m) { S.res = null; S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
 
@@ -718,9 +720,12 @@ document.addEventListener('click', async e => {
   if (t.id === 'mkot') {
     keep(); const g = S.gdraft;
     if (!g.crit) return toast('Elegí la criticidad.');
-    if (g.dec !== 'Descartar' && !g.mec) return toast('Elegí el mecánico.');
-    await encolar('gestionar', {id: g.id, crit: g.crit, dec: g.dec, mec: g.mec, obj: g.obj, estHoja: g.estHoja});
-    S.gdraft = null; S.sel = null; toast(g.dec === 'Descartar' ? 'Aviso descartado.' : 'OT creada y asignada a ' + g.mec + '.'); return draw();
+    const ext = g.dec === 'Proveedor externo';
+    if (ext && !g.prov) return toast('Escribí qué proveedor lo resuelve.');
+    if (!ext && g.dec !== 'Descartar' && !g.mec) return toast('Elegí el mecánico.');
+    const resp = ext ? 'Proveedor: ' + g.prov : g.mec;
+    await encolar('gestionar', {id: g.id, crit: g.crit, dec: g.dec, mec: resp, obj: g.obj, estHoja: g.estHoja});
+    S.gdraft = null; S.sel = null; toast(g.dec === 'Descartar' ? 'Aviso descartado.' : ext ? 'OT creada a cargo de ' + g.prov + '.' : 'OT creada y asignada a ' + g.mec + '.'); return draw();
   }
   if (t.id === 'close') {
     const c = S.cierre; document.querySelectorAll('[data-c]').forEach(i => c[i.dataset.c] = i.value);
@@ -745,6 +750,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if (e.target.id === 'c-act' && S.cierre) { S.cierre.act = e.target.checked; return; }
   if (e.target.id === 'r-act' && S.revd) { S.revd.act = e.target.checked; return; }
+  if (e.target.id === 'g-dec' && S.gdraft) { keep(); const sc = document.getElementById('view').scrollTop; draw(); document.getElementById('view').scrollTop = sc; return; }
   const f = e.target.dataset && e.target.dataset.foto; if (!f || !e.target.files[0]) return;
   keep();
   try { const u = await achicar(e.target.files[0]); (f === 'draft' ? S.draft.fotos : S.cierre.fotos).push(u); } catch (x) { toast('No pude leer esa foto.'); }
