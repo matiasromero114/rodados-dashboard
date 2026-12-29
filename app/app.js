@@ -20,7 +20,7 @@ const CRIT = {A: 'A · parado o seguridad', B: 'B · funciona con falla', C: 'C 
 const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en el próximo service', 'Descartar'];
 const TABS = {
   rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
-  mec: [['inicio', 'Inicio'], ['misot', 'Mis OT'], ['hechas', 'Terminadas']],
+  mec: [['inicio', 'Inicio'], ['misot', 'Mis OT'], ['tareas', 'Tareas'], ['hechas', 'Terminadas']],
   ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Recibido, esperando OT', 'OT ABIERTA': 'En reparación', 'EN REVISIÓN': 'Terminado, en revisión', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
@@ -37,6 +37,7 @@ const TABICO = {
   tablero: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
   misot: svg('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),
   hechas: svg('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>'),
+  tareas: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>'),
   mios: svg('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>')
 };
 const vacio = (ico, t, sub) => `<div class="empty"><div class="eico">${svg(ico)}</div><b>${t}</b>${sub ? `<p>${sub}</p>` : ''}</div>`;
@@ -51,7 +52,7 @@ const lecHint = e => e && e.lec ? `<div class="note" style="margin-top:4px">Últ
 const S = {
   ses: ld('mp_ses', null), data: ld('mp_data', {equipos: [], mecanicos: [], avisos: []}), usuarios: ld('mp_usu', []),
   cola: [], tab: '', sel: null, filter: 'NUEVO', draft: blank(), q: '', recent: ld('mp_recent', null),
-  pin: '', lu: ld('mp_lastuser', ''), online: navigator.onLine, msg: '', busy: false, cierre: {fotos: []}, pendEq: null, ck: blankCk(), timers: ld('mp_timers', {}), seen: ld('mp_seen', {}), otf: 'todas', ficha: null
+  pin: '', lu: ld('mp_lastuser', ''), online: navigator.onLine, msg: '', busy: false, cierre: {fotos: []}, pendEq: null, ck: blankCk(), timers: ld('mp_timers', {}), tarea: ld('mp_tarea', null), tform: null, seen: ld('mp_seen', {}), otf: 'todas', ficha: null
 };
 
 /* ---------- cola sin señal (IndexedDB) ---------- */
@@ -98,7 +99,7 @@ async function sync() {
     S.cola = await colaAll();
     const j = await api({a: 'datos', u: S.ses.u, p: S.ses.p});
     if (j.auth === false) { salir('Tu PIN cambió. Volvé a ingresar.'); return; }
-    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
+    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
   } catch (e) { } finally { syncing = false; S.cola = await colaAll().catch(() => S.cola); draw(true, true); }
 }
 
@@ -149,7 +150,7 @@ function draw(keepScroll, bg) {
   if (!tabs.some(t => t[0] === cur)) S.tab = tabs[0][0];
   $('who').textContent = `${me().n} · ${me().rol}`;
   const L = avisos();
-  const badge = {mios: novedades(L).length, bandeja: L.filter(a => a.est === 'NUEVO' || a.est === 'EN REVISIÓN').length, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
+  const badge = {tareas: S.tarea ? '●' : 0, mios: novedades(L).length, bandeja: L.filter(a => a.est === 'NUEVO' || a.est === 'EN REVISIÓN').length, misot: L.filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n)).length};
   $('tabs').innerHTML = tabs.map(([k, l]) => `<button type="button" data-tab="${k}" ${(SUB.includes(S.tab) ? 'inicio' : S.tab) === k ? 'aria-current="page"' : ''}><span class="tic">${TABICO[k] || ''}${badge[k] ? `<i>${badge[k]}</i>` : ''}</span>${l}</button>`).join('');
   const v = $('view'), y = v.scrollTop;
   if (bg && document.activeElement && v.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return; // no pisar lo que escribe
@@ -264,6 +265,7 @@ function cronometro(a) {
   return `<div class="kpi" style="text-align:center;margin-top:12px"><span>${t.start ? 'Trabajando' : 'En pausa'}</span><b id="tmr" style="font-size:34px;font-variant-numeric:tabular-nums">${hms(tmrSeg(t))}</b>
 <div style="display:flex;gap:8px;justify-content:center;margin-top:6px">${t.start ? '<button class="net" type="button" data-tmr="pause">❚❚ Pausa</button>' : '<button class="net" type="button" data-tmr="resume">▶ Seguir</button>'}<button class="net" type="button" data-tmr="stop">■ Terminé</button></div></div>`;
 }
+setInterval(() => { const e2 = $('tmr2'); if (e2 && S.tarea && S.tarea.start) e2.textContent = hms(tmrSeg(S.tarea)); }, 1000);
 setInterval(() => { const el = $('tmr'); if (!el || !S.sel) return; const t = S.timers[S.sel]; if (t && t.start) el.textContent = hms(tmrSeg(t)); }, 1000);
 /* ---------- firma ---------- */
 function initFirma() {
@@ -303,6 +305,32 @@ function seguimiento(a) {
 const misAvisos = L => L.filter(a => norm(a.por) === norm(me().n));
 function novedades(L) { return misAvisos(L).filter(a => !a.pend && (S.seen[a.id] ?? 'NUEVO') !== a.est); }
 function marcarVisto(a) { if (a && !a.pend && S.seen[a.id] !== a.est) { S.seen[a.id] = a.est; sv('mp_seen', S.seen); } }
+
+/* ---------- tareas fuera de OT (mecánicos) ---------- */
+const TIPOS_T = ['Búsqueda de repuestos', 'Compra o pago a proveedor', 'Trámite administrativo', 'Llevar o retirar de taller externo', 'Traslado de equipo o vehículo', 'Orden y limpieza del taller', 'Capacitación o reunión', 'Ayuda a otro sector', 'Otro'];
+const fh = n => String(Math.round((+n || 0) * 100) / 100).replace('.', ',') + ' h';
+function actsAll() {
+  const l = (S.data.acts || []).slice(), ids = new Set(l.map(a => a.cid));
+  S.cola.filter(it => it.a === 'actividad' && !ids.has(it.cid)).forEach(it => l.push({...it.body, t: it.body.fin || it.body.ini || it.t, mec: me().n, cid: it.cid, pend: true}));
+  return l.sort((a, b) => b.t - a.t);
+}
+function horasMec(n, desde) {
+  const ot = avisos().filter(a => (a.est === 'CERRADA' || a.est === 'EN REVISIÓN') && norm(a.cerro) === norm(n) && (a.tCierre || 0) >= desde).reduce((s, a) => s + (+a.horas || 0), 0);
+  const ac = actsAll().filter(a => norm(a.mec) === norm(n) && a.t >= desde);
+  const tipos = {}; ac.forEach(a => tipos[a.tipo] = (tipos[a.tipo] || 0) + (+a.horas || 0));
+  return {ot, otras: ac.reduce((s, a) => s + (+a.horas || 0), 0), tipos};
+}
+const saveTarea = () => sv('mp_tarea', S.tarea);
+function formTarea() {
+  const f = S.tform, misOT = avisos().filter(a => a.est === 'OT ABIERTA' && norm(a.mec) === norm(me().n));
+  return `<div class="h3">${f.manual ? 'Cargar una tarea ya hecha' : 'Terminar la tarea'}</div>
+<label>Tipo de tarea</label><div class="chips">${TIPOS_T.map(t => `<button type="button" data-ttipo="${esc(t)}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>
+<label for="t-txt">¿Qué hiciste?</label><textarea id="t-txt" data-tf="txt" placeholder="Ej.: fui a buscar filtros y aceite para el service del Lonking">${esc(f.txt || '')}</textarea>
+<label for="t-lug">Lugar o proveedor <span class="note">(opcional)</span></label><input id="t-lug" data-tf="lugar" placeholder="Ej.: Florindo repuestos, Banco, Finning" value="${esc(f.lugar || '')}">
+<label for="t-ot">¿Es para alguna OT? <span class="note">(opcional)</span></label><select id="t-ot" data-tf="ot"><option value="">No / ninguna</option>${misOT.map(a => `<option value="${esc(a.ot + ' · ' + a.eq)}" ${f.ot === a.ot + ' · ' + a.eq ? 'selected' : ''}>${esc(a.ot)} · ${esc(a.eq)}</option>`).join('')}</select>
+<div class="two">${f.manual ? `<div><label for="t-fe">Fecha</label><input id="t-fe" data-tf="fecha" type="date" value="${esc(f.fecha)}"></div>` : ''}<div><label for="t-h">Horas</label><input id="t-h" data-tf="horas" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(f.horas)}"></div></div>
+<button class="go" type="button" id="tsave">Guardar tarea</button><button class="ghost" type="button" id="tcancel">Cancelar</button>`;
+}
 
 const V = {
 inicio() {
@@ -357,6 +385,23 @@ mios(L) {
   const nov = new Set(novedades(L).map(a => a.id));
   return `<div class="h3">Mis avisos</div>` + (l.length ? l.map(a => cardAviso(a, `${nov.has(a.id) ? '<span class="pill pR" style="margin-top:4px">Novedad</span> ' : ''}<div class="meta">${a.pend ? 'Se envía cuando haya señal' : EST_TXT[a.est] || a.est}${a.ot && a.est !== 'NUEVO' ? ' · ' + esc(a.ot) : ''}</div>`)).join('') : vacio('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', 'Todavía no cargaste avisos', 'Cuando algo no ande en un equipo, avisá desde Inicio.'));
 },
+tareas() {
+  if (S.tform) return formTarea();
+  const lun = lunes(), hoy0 = new Date().setHours(0, 0, 0, 0), h = horasMec(me().n, hoy0), w = horasMec(me().n, lun), t = S.tarea;
+  const list = actsAll().filter(a => norm(a.mec) === norm(me().n)).slice(0, 25);
+  let dia = '';
+  return `<div class="h3">Otras tareas</div><p class="meta" style="margin:-6px 0 12px">Todo lo que hacés fuera de las OT: repuestos, pagos, trámites, traslados…</p>
+<div class="two"><div class="kpi"><span>Hoy</span><b style="font-size:22px">${fh(h.ot + h.otras)}</b><span>${fh(h.ot)} en OT · ${fh(h.otras)} otras</span></div><div class="kpi"><span>Esta semana</span><b style="font-size:22px">${fh(w.ot + w.otras)}</b><span>${fh(w.ot)} en OT · ${fh(w.otras)} otras</span></div></div>
+${t ? `<div class="card" style="margin-top:12px;border-color:var(--g)"><div class="meta">${t.start ? 'Tarea en curso' : 'Tarea en pausa'}</div><div class="eq">${esc(t.tipo)}</div>
+<div style="text-align:center"><b id="tmr2" style="font-size:34px;font-variant-numeric:tabular-nums">${hms(tmrSeg(t))}</b></div>
+<div style="display:flex;gap:8px;justify-content:center;margin-top:6px">${t.start ? '<button class="net" type="button" data-tt="pause">❚❚ Pausa</button>' : '<button class="net" type="button" data-tt="resume">▶ Seguir</button>'}<button class="net" type="button" data-tt="stop">■ Terminé</button><button class="net" type="button" data-tt="cancel">Descartar</button></div></div>`
+  : `<div class="meta" style="margin:14px 0 6px;font-weight:600">¿Qué vas a hacer? Tocá y arranca el cronómetro</div><div class="chips">${TIPOS_T.map(x => `<button type="button" data-tini="${esc(x)}">${x}</button>`).join('')}</div>
+<button class="ghost" type="button" id="tmanual">Cargar una tarea ya hecha</button>`}
+<div class="meta" style="margin:16px 0 6px;font-weight:600">Últimas tareas</div>
+${list.length ? list.map(a => { const d = fmtDia(a.t), hd = d !== dia ? `<div class="meta" style="margin:10px 0 4px">${d}</div>` : ''; dia = d;
+  return hd + `<div class="card" style="padding:10px 12px"><div class="k"><b>${esc(a.tipo)}</b><span class="pill ${a.pend ? 'pQ' : 'pS'}">${a.pend ? 'Sin enviar' : fh(a.horas)}</span></div>${a.txt ? `<div class="meta">${esc(a.txt)}</div>` : ''}<div class="meta">${[a.lugar, a.ot].filter(Boolean).map(esc).join(' · ')}</div></div>`; }).join('')
+  : vacio('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', 'Sin tareas cargadas', 'Cuando salgas a buscar repuestos o a hacer un trámite, registralo acá.')}`;
+},
 bandeja(L) {
   if (S.sel) {
     const a = L.find(x => x.id === S.sel);
@@ -388,6 +433,11 @@ tablero(L) {
 <div class="card" style="margin-top:10px"><b>Abiertos por criticidad</b>${['A', 'B', 'C'].map(c => `<div class="k meta" style="margin-top:8px"><span>${CRIT[c]}</span><span class="pill p${c}">${ab.filter(a => a.crit === c).length}</span></div>`).join('')}<div class="k meta" style="margin-top:8px"><span>Sin clasificar</span><span class="pill pS">${ab.filter(a => !a.crit).length}</span></div></div>
 <div class="card"><b>OT abiertas por mecánico</b>${Object.keys(mec).length ? Object.entries(mec).map(([m, n]) => `<div class="k meta" style="margin-top:8px"><span>${esc(m || 'Sin asignar')}</span><b>${n}</b></div>`).join('') : '<div class="meta" style="margin-top:6px">Ninguna.</div>'}<div class="meta" style="margin-top:10px">Horas-hombre en OT cerradas: <b>${n1(hs)} h</b></div></div>
 <div class="card"><b>Equipos con más avisos</b>${top.length ? top.map(([e, n]) => `<div class="meta" style="margin-top:8px">${esc(e)} · ${n}</div><div class="bar"><i style="width:${n / mx * 100}%;background:var(--a)"></i></div>`).join('') : '<div class="meta" style="margin-top:6px">Todavía no hay avisos.</div>'}</div>
+${(() => { const ms = S.data.mecanicos || []; if (!ms.length) return ''; const d7 = Date.now() - 7 * 864e5;
+  const rows = ms.map(m => ({m, h: horasMec(m.n, d7)})), mx = Math.max(1, ...rows.map(r => r.h.ot + r.h.otras));
+  return `<div class="card"><b>Ocupación de mecánicos · últimos 7 días</b><div class="meta" style="margin-top:2px"><span style="color:var(--g)">■</span> en OT · <span style="color:var(--b)">■</span> otras tareas</div>` + rows.map(({m, h}) => `<div style="margin-top:10px"><div class="k meta"><span><b style="color:var(--ink)">${esc(m.n)}</b></span><span>${fh(h.ot + h.otras)}</span></div>
+<div class="bar" style="display:flex"><i style="width:${h.ot / mx * 100}%"></i><i style="width:${h.otras / mx * 100}%;background:var(--b)"></i></div>
+<div class="note">${fh(h.ot)} en OT${h.otras ? ' · ' + Object.entries(h.tipos).sort((a, b) => b[1] - a[1]).map(([t, v]) => esc(t) + ' ' + fh(v)).join(' · ') : ''}</div></div>`).join('') + '</div>'; })()}
 ${(() => { const cs = camionetas(); if (!cs.length) return ''; const ok = cs.filter(hechoSemana), pend = cs.filter(c => !hechoSemana(c)); return `<div class="card"><b>Control semanal de camionetas</b><div class="meta" style="margin-top:6px">${ok.length} de ${cs.length} hechos esta semana</div><div class="bar"><i style="width:${ok.length / cs.length * 100}%"></i></div>${pend.length ? `<div class="meta" style="margin-top:10px;font-weight:600">Pendientes</div>` + pend.map(c => `<div class="k meta" style="margin-top:6px"><span>${esc(c.n)}</span><span>${esc(c.asig || 'Sin asignar')}</span></div>`).join('') : ''}</div>`; })()}
 <p class="note">Datos al ${fmt(S.data.hora)}. Todo queda en la hoja APP AVISOS de RODADOS.</p>`;
 },
@@ -542,7 +592,7 @@ async function entrar() {
   try {
     const j = await api({a: 'login', u, p: S.pin});
     if (!j.ok) { S.msg = j.error || 'No se pudo ingresar.'; S.pin = ''; }
-    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
+    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
   } catch (e) { S.msg = 'Sin señal. La primera vez tenés que ingresar con conexión.'; S.pin = ''; }
   S.busy = false; draw();
 }
@@ -573,6 +623,27 @@ document.addEventListener('click', async e => {
     S.lecOpen = false; toast('Lectura guardada' + (S.online ? '.' : ': se envía cuando haya señal.')); return draw(true);
   }
   if (d.otf) { S.otf = d.otf; return draw(); }
+  if (d.tini) { S.tarea = {tipo: d.tini, start: Date.now(), acc: 0, ini: Date.now()}; saveTarea(); toast('Cronómetro en marcha: ' + d.tini + '.'); return draw(); }
+  if (d.tt) {
+    const tm = S.tarea; if (!tm) return;
+    if (d.tt === 'pause' && tm.start) { tm.acc += (Date.now() - tm.start) / 1000; tm.start = null; }
+    if (d.tt === 'resume') tm.start = Date.now();
+    if (d.tt === 'cancel') { if (!confirm('¿Descartar esta tarea sin guardarla?')) return; S.tarea = null; }
+    if (d.tt === 'stop') { const seg = tmrSeg(tm); S.tform = {tipo: tm.tipo, horas: String(Math.max(0.25, Math.round(seg / 900) / 4)), ini: tm.ini, fin: Date.now(), txt: '', lugar: '', ot: ''}; }
+    saveTarea(); return draw();
+  }
+  if (t.id === 'tmanual') { S.tform = {manual: true, tipo: '', horas: '', fecha: isoDay(new Date()), txt: '', lugar: '', ot: ''}; return draw(); }
+  if (d.ttipo) { document.querySelectorAll('[data-tf]').forEach(i => S.tform[i.dataset.tf] = i.value); S.tform.tipo = d.ttipo; return draw(true); }
+  if (t.id === 'tcancel') { S.tform = null; return draw(); }
+  if (t.id === 'tsave') {
+    const f = S.tform; document.querySelectorAll('[data-tf]').forEach(i => f[i.dataset.tf] = i.value);
+    if (!f.tipo) return toast('Elegí el tipo de tarea.');
+    if (!(+f.horas > 0)) return toast('Poné las horas de la tarea.');
+    const fin = f.manual ? new Date(f.fecha + 'T12:00').getTime() : f.fin;
+    await encolar('actividad', {tipo: f.tipo, txt: (f.txt || '').trim(), lugar: (f.lugar || '').trim(), ot: f.ot || '', horas: f.horas, ini: f.manual ? null : f.ini, fin});
+    if (!f.manual) { S.tarea = null; saveTarea(); }
+    S.tform = null; toast('Tarea guardada: ' + f.tipo + ' · ' + fh(f.horas) + '.'); return draw();
+  }
   if (d.tmr) {
     const id = S.sel, now = Date.now(); let tm = S.timers[id];
     if (d.tmr === 'start') S.timers[id] = {acc: 0, start: now};
@@ -668,6 +739,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'l-q') { S.lq = e.target.value; $('l-list').innerHTML = listaUsuarios(); }
   if (e.target.id === 'fq') { S.fq = e.target.value; $('fqlist').innerHTML = fichaList(); }
   if (e.target.id === 'r-mot' && S.revd) S.revd.motivo = e.target.value;
+  if (e.target.dataset && e.target.dataset.tf && S.tform) S.tform[e.target.dataset.tf] = e.target.value;
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
 });
 document.addEventListener('change', async e => {
