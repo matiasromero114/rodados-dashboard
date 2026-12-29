@@ -207,7 +207,8 @@ const esCamioneta = e => !!e && e.g === 'Camionetas';
 const misCamionetas = () => { const n = norm(me() && me().n); return n ? camionetas().filter(e => norm(e.asig).includes(n)) : []; };
 const ultCtl = e => (S.data.ctl || {})[e.id];
 const hechoSemana = e => { const u = ultCtl(e); return !!u && u.t >= lunes(); };
-const estadoCtl = e => { const u = ultCtl(e); return hechoSemana(e) ? `<span class="pill pS">✓ Hecho ${fmtDia(u.t)}</span>` : `<span class="pill pQ">Pendiente esta semana</span>`; };
+const sinControl = e => /FUERA DE (USO|SERVICIO)/i.test(e && e.est || '');
+const estadoCtl = e => { const u = ultCtl(e); return sinControl(e) && !hechoSemana(e) ? `<span class="pill" style="background:#eceff1;color:#546e7a">Fuera de uso · no se pide</span>` : hechoSemana(e) ? `<span class="pill pS">✓ Hecho ${fmtDia(u.t)}</span>` : `<span class="pill pQ">Pendiente esta semana</span>`; };
 function novedadesCk(c) {
   const n = [];
   CK_FLU.forEach((f, i) => { if (/no repuse/i.test(c.flu[i])) n.push(f + ' bajo, no se repuso'); });
@@ -438,7 +439,7 @@ ${(() => { const ms = S.data.mecanicos || []; if (!ms.length) return ''; const d
   return `<div class="card"><b>Ocupación de mecánicos · últimos 7 días</b><div class="meta" style="margin-top:2px"><span style="color:var(--g)">■</span> en OT · <span style="color:var(--b)">■</span> otras tareas</div>` + rows.map(({m, h}) => `<div style="margin-top:10px"><div class="k meta"><span><b style="color:var(--ink)">${esc(m.n)}</b></span><span>${fh(h.ot + h.otras)}</span></div>
 <div class="bar" style="display:flex"><i style="width:${h.ot / mx * 100}%"></i><i style="width:${h.otras / mx * 100}%;background:var(--b)"></i></div>
 <div class="note">${fh(h.ot)} en OT${h.otras ? ' · ' + Object.entries(h.tipos).sort((a, b) => b[1] - a[1]).map(([t, v]) => esc(t) + ' ' + fh(v)).join(' · ') : ''}</div></div>`).join('') + '</div>'; })()}
-${(() => { const cs = camionetas(); if (!cs.length) return ''; const ok = cs.filter(hechoSemana), pend = cs.filter(c => !hechoSemana(c)); return `<div class="card"><b>Control semanal de camionetas</b><div class="meta" style="margin-top:6px">${ok.length} de ${cs.length} hechos esta semana</div><div class="bar"><i style="width:${ok.length / cs.length * 100}%"></i></div>${pend.length ? `<div class="meta" style="margin-top:10px;font-weight:600">Pendientes</div>` + pend.map(c => `<div class="k meta" style="margin-top:6px"><span>${esc(c.n)}</span><span>${esc(c.asig || 'Sin asignar')}</span></div>`).join('') : ''}</div>`; })()}
+${(() => { const fu = camionetas().filter(sinControl), cs = camionetas().filter(c => !sinControl(c)); if (!cs.length) return ''; const ok = cs.filter(hechoSemana), pend = cs.filter(c => !hechoSemana(c)); return `<div class="card"><b>Control semanal de camionetas</b><div class="meta" style="margin-top:6px">${ok.length} de ${cs.length} hechos esta semana${fu.length ? ` · ${fu.length} fuera de uso no se piden` : ''}</div><div class="bar"><i style="width:${ok.length / cs.length * 100}%"></i></div>${pend.length ? `<div class="meta" style="margin-top:10px;font-weight:600">Pendientes</div>` + pend.map(c => `<div class="k meta" style="margin-top:6px"><span>${esc(c.n)}</span><span>${esc(c.asig || 'Sin asignar')}</span></div>`).join('') : ''}</div>`; })()}
 <p class="note">Datos al ${fmt(S.data.hora)}. Todo queda en la hoja APP AVISOS de RODADOS.</p>`;
 },
 misot(L) {
