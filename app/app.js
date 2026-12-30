@@ -34,8 +34,8 @@ const DEC = ['Taller propio', 'Proveedor externo', 'Esperar repuesto', 'Hacer en
 const TABS = {
   rep: [['inicio', 'Inicio'], ['mios', 'Mis avisos']],
   mec: [['inicio', 'Inicio'], ['misot', 'Mis OT'], ['tareas', 'Tareas'], ['hechas', 'Terminadas']],
-  ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['tablero', 'Tablero']],
-  ver: [['inicio', 'Inicio'], ['mios', 'Mis avisos'], ['bandeja', 'Gestión'], ['tablero', 'Tablero']]
+  ges: [['inicio', 'Inicio'], ['bandeja', 'Bandeja'], ['hist', 'Historial'], ['tablero', 'Tablero']],
+  ver: [['inicio', 'Inicio'], ['mios', 'Mis avisos'], ['bandeja', 'Gestión'], ['hist', 'Historial'], ['tablero', 'Tablero']]
 };
 const EST_TXT = {'NUEVO': 'Recibido, esperando OT', 'OT ABIERTA': 'En reparación', 'EN REVISIÓN': 'Terminado, en revisión', 'CERRADA': 'Resuelto', 'DESCARTADO': 'Descartado'};
 
@@ -46,6 +46,7 @@ const CK_EST = ['Cubiertas', 'Luces', 'Carrocería'], CK_EST_O = ['Bien', 'Con o
 const SUB = ['nuevo', 'control', 'ficha'];
 const svg = p => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const TABICO = {
+  hist: svg('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'),
   inicio: svg('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
   bandeja: svg('<path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2-8h12l2 8v6H4z"/>'),
   tablero: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
@@ -250,6 +251,37 @@ function cardAviso(a, extra = '') {
 }
 
 
+
+/* ---------- historial de avisos ---------- */
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const ddmm = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
+function histFiltrados(L) {
+  const q = norm(S.hq || ''), per = S.hper || '30', est = S.hest || 'todos', lim = per === 'todo' ? 0 : Date.now() - (+per) * 864e5;
+  const abierto = a => ['NUEVO', 'OT ABIERTA', 'EN REVISIÓN'].includes(a.est);
+  return L.filter(a => a.id !== 'Sin enviar' && (a.t || 0) >= lim)
+    .filter(a => est === 'todos' || (est === 'abiertos' ? abierto(a) : est === 'parados' ? a.parado : a.est === est))
+    .filter(a => !q || norm([a.id, a.ot, a.eq, a.falla, a.por, a.mec, a.txt].join(' ')).includes(q))
+    .sort((a, b) => b.t - a.t);
+}
+function histList(L) {
+  const l = histFiltrados(L);
+  if (!l.length) return `<p class="meta" style="margin-top:14px">No hay avisos con esos filtros.</p>`;
+  let mes = '', h = '';
+  l.forEach(a => {
+    const d = new Date(a.t), m = MESES[d.getMonth()] + ' ' + d.getFullYear();
+    if (m !== mes) { mes = m; const n = l.filter(x => { const y = new Date(x.t); return MESES[y.getMonth()] + ' ' + y.getFullYear() === m; }).length; h += `<div class="hmes">${m} · ${n} aviso${n === 1 ? '' : 's'}</div>`; }
+    const resp = a.mec ? esc(String(a.mec).replace(/^Proveedor: /, 'Prov.: ')) : '';
+    h += `<button type="button" class="hrow" data-sel="${esc(a.id)}"><span class="hd">${ddmm(a.t)}</span><span class="hm"><b>${esc(a.eq)}</b><small>${esc(a.id)}${a.ot ? ' · ' + esc(a.ot) : ''} · ${esc(a.falla)}${a.parado ? ' · <em>parado</em>' : ''}</small><small>Cargó ${esc(a.por)}${resp ? ' → ' + resp : ''}</small>${a.txt ? `<small class="ht">${esc(a.txt)}</small>` : ''}</span><span class="hp">${a.est === 'OT ABIERTA' ? `<span class="pill pB">En reparación${a.crit ? ' · ' + esc(a.crit) : ''}</span>` : pill(a)}</span></button>`;
+  });
+  return h;
+}
+function histCSV(L) {
+  const l = histFiltrados(L), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = [['Aviso', 'Fecha', 'Equipo', 'Tipo de falla', 'Parado', 'Descripción', 'Cargó', 'Estado', 'OT', 'Decisión', 'Responsable', 'Criticidad']]
+    .concat(l.map(a => [a.id, new Date(a.t).toLocaleString('es-AR', {hour12: false}), a.eq, a.falla, a.parado ? 'Sí' : 'No', a.txt, a.por, EST_TXT[a.est] || a.est, a.ot, a.dec, a.mec, a.crit]));
+  const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = 'Historial_avisos_' + isoDay(new Date()) + '.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+}
 
 /* ---------- notificaciones al celular (OneSignal) ---------- */
 const OS_ID = window.MP_CONFIG && window.MP_CONFIG.onesignal;
@@ -481,6 +513,20 @@ ${list.length ? list.map(a => { const d = fmtDia(a.t), hd = d !== dia ? `<div cl
   return hd + `<div class="card" style="padding:10px 12px"><div class="k"><b>${esc(a.tipo)}</b><span class="pill ${a.pend ? 'pQ' : 'pS'}">${a.pend ? 'Sin enviar' : fh(a.horas)}</span></div>${a.txt ? `<div class="meta">${esc(a.txt)}</div>` : ''}<div class="meta">${[a.lugar, a.ot].filter(Boolean).map(esc).join(' · ')}</div></div>`; }).join('')
   : vacio('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>', 'Sin tareas cargadas', 'Cuando salgas a buscar repuestos o a hacer un trámite, registralo acá.')}`;
 },
+hist(L) {
+    if (S.sel) { const a = L.find(x => x.id === S.sel); if (a) return detalle(a, 'Historial'); S.sel = null; }
+    const l = histFiltrados(L), per = S.hper || '30', est = S.hest || 'todos';
+    const P = [['7', '7 días'], ['30', '30 días'], ['90', '3 meses'], ['365', '1 año'], ['todo', 'Todo']];
+    const E = [['todos', 'Todos'], ['abiertos', 'Abiertos'], ['parados', 'Parados'], ['CERRADA', 'Resueltos'], ['DESCARTADO', 'Descartados']];
+    const n = f => l.filter(f).length;
+    return `<div class="h3">Historial de avisos</div>
+<input id="h-q" type="search" placeholder="Buscar por equipo, aviso, OT, falla o persona" value="${esc(S.hq || '')}" autocomplete="off">
+<div class="efl">${P.map(([k, t]) => `<button type="button" data-hper="${k}" aria-pressed="${per === k}">${t}</button>`).join('')}</div>
+<div class="efl" style="margin-top:0">${E.map(([k, t]) => `<button type="button" data-hest="${k}" aria-pressed="${est === k}">${t}</button>`).join('')}</div>
+<div class="hkpi"><div><b>${l.length}</b><small>avisos</small></div><div><b>${n(a => ['NUEVO', 'OT ABIERTA', 'EN REVISIÓN'].includes(a.est))}</b><small>abiertos</small></div><div><b>${n(a => a.est === 'CERRADA')}</b><small>resueltos</small></div><div><b>${n(a => a.parado)}</b><small>con equipo parado</small></div></div>
+<button type="button" class="ghost" id="hcsv" style="margin:4px 0 6px">Descargar en Excel (CSV)</button>
+<div id="hlist">${histList(L)}</div>`;
+  },
 bandeja(L) {
   if (S.sel) {
     const a = L.find(x => x.id === S.sel);
@@ -783,6 +829,9 @@ document.addEventListener('click', async e => {
   if (d.delf) { keep(); S.draft.fotos.splice(+d.delf, 1); return draw(true); }
   if (d.delc) { S.cierre.fotos.splice(+d.delc, 1); return draw(true); }
   if (d.f) { S.filter = d.f; return draw(); }
+  if (d.hper) { S.hper = d.hper; return draw(true); }
+  if (d.hest) { S.hest = d.hest; return draw(true); }
+  if (t.id === 'hcsv') { histCSV(avisos()); return; }
   if (d.sel) { S.sel = d.sel; S.cerrando = false; return draw(); }
   if ('back' in d) { keep(); S.sel = null; S.cerrando = false; return draw(); }
   if (d.esth) { keep(); S.gdraft.estHoja = d.esth; return draw(true); }
@@ -822,6 +871,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('input', e => {
   if (['f-txt', 'f-lec', 'k-km', 'k-obs', 'g-prov', 'g-obj'].includes(e.target.id)) keep(); // guardar al escribir: un refresco en segundo plano no borra el texto
+  if (e.target.id === 'h-q') { S.hq = e.target.value; $('hlist').innerHTML = histList(avisos()); return; }
   if (e.target.id === 'f-q') { S.q = e.target.value; $('eqlist').innerHTML = eqList(); }
   if (e.target.id === 'k-q') { S.kq = e.target.value; $('klist').innerHTML = ckList(); }
   if (e.target.id === 'l-q') { S.lq = e.target.value; $('l-list').innerHTML = listaUsuarios(); }

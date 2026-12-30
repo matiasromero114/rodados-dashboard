@@ -148,7 +148,16 @@ button.card.oc{border-left-width:5px}
 .pcard.pa[aria-pressed=true]{border-color:#c98a00;background:#fff8e8;box-shadow:inset 0 0 0 1px #c98a00}.pcard.pa[aria-pressed=true] .fico{background:#e8a10c;color:#2a1d00}
 .pcard.pp[aria-pressed=true]{border-color:#b3261e;background:#fdf0ee;box-shadow:inset 0 0 0 1px #b3261e}.pcard.pp[aria-pressed=true] .fico{background:#b3261e;color:#fff}
 button.card.pushc,.card.pushc{display:flex;align-items:center;gap:12px;text-align:left;border-color:#c9dccf;background:#f1f7f3}.pushc b{display:block;font-size:15px}.pushc small{display:block;font-size:13px;color:var(--mut);margin-top:2px}
+.hmes{font-size:12.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin:16px 2px 6px}
+.hrow{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:6px}
+.hrow .hd{flex:none;width:44px;font-size:13px;font-weight:700;color:var(--g);padding-top:2px}
+.hrow .hm{flex:1;min-width:0}.hrow .hm b{display:block;font-size:15px}.hrow .hm small{display:block;font-size:12.5px;color:var(--mut);margin-top:1px}
+.hrow .hm em{font-style:normal;color:#b3261e;font-weight:700}.hrow .ht{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)!important}
+.hrow .hp{flex:none}
+.hkpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:4px 0 10px}
+.hkpi div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}.hkpi b{display:block;font-size:20px}.hkpi small{display:block;font-size:11.5px;color:var(--mut);line-height:1.2}
 @media (hover:hover){
+.hrow:hover{border-color:var(--g)}
 .pcard.pa:hover{border-color:#c98a00}.pcard.pp:hover{border-color:#b3261e}
 .fcard:hover{border-color:var(--g)}
 .ecard:hover{border-color:var(--g);background:#f3f8f5}.ecard:hover b{color:#27503c}.efl button:hover{border-color:var(--g)}
@@ -222,7 +231,7 @@ body{background:var(--bg)}
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <nav class="tabs" id="tabs" hidden></nav>
 </div>
-<script src="config.js?v=28"></script>
-<script src="app.js?v=28"></script>
+<script src="config.js?v=29"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>
