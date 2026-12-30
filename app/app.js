@@ -114,6 +114,7 @@ async function sync() {
     const j = await api({a: 'datos', u: S.ses.u, p: S.ses.p});
     if (j.auth === false) { salir('Tu PIN cambió. Volvé a ingresar.'); return; }
     if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
+    if (j.ok && S.selWait && (S.data.avisos || []).some(a => a.id === S.selWait)) { S.sel = S.selWait; S.selWait = null; draw(); }
   } catch (e) { } finally { syncing = false; S.cola = await colaAll().catch(() => S.cola); draw(true, true); }
 }
 
@@ -249,6 +250,38 @@ function cardAviso(a, extra = '') {
 }
 
 
+
+/* ---------- notificaciones al celular (OneSignal) ---------- */
+const OS_ID = window.MP_CONFIG && window.MP_CONFIG.onesignal;
+const extId = n => String(n || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent), instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let OSx = null;
+function pushInit() {
+  if (!OS_ID || !('Notification' in window) || !('serviceWorker' in navigator)) return;
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(async OS => {
+    const base = location.pathname.replace(/[^/]*$/, '');
+    try {
+      await OS.init({appId: OS_ID, serviceWorkerPath: base.slice(1) + 'push/OneSignalSDKWorker.js', serviceWorkerParam: {scope: base + 'push/'}, autoResubscribe: true});
+      OSx = OS; pushLogin(); OS.Notifications.addEventListener('permissionChange', () => draw()); draw();
+    } catch (e) { console.warn('OneSignal', e); }
+  });
+  const sc = document.createElement('script'); sc.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js'; sc.defer = true; document.head.appendChild(sc);
+}
+function abrirAviso(id) { S.tab = role() === 'mec' ? 'misot' : ['ges', 'ver'].includes(role()) ? 'bandeja' : 'mios'; S.res = null; if ((S.data.avisos || []).some(a => a.id === id)) S.sel = id; else S.selWait = id; }
+function pushLogin() { try { if (OSx && S.ses) OSx.login(extId(S.ses.u)); } catch (e) {} }
+function pushLogout() { try { if (OSx) OSx.logout(); } catch (e) {} }
+function pushCard() {
+  if (!OS_ID) return '';
+  const bell = svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>');
+  if (esIOS && !instalada) return `<div class="card pushc"><span class="fico">${bell}</span><span><b>Notificaciones</b><small>En iPhone, primero instalá la app en la pantalla de inicio (Compartir → Agregar a inicio) y abrila desde el ícono.</small></span></div>`;
+  if (!('Notification' in window) || !OSx) return '';
+  const perm = Notification.permission;
+  if (perm === 'granted' && OSx.User.PushSubscription.optedIn !== false) return '';
+  if (perm === 'denied') return `<div class="card pushc"><span class="fico">${bell}</span><span><b>Notificaciones bloqueadas</b><small>Habilitalas en la configuración del navegador o del celular (Permisos → Notificaciones) para enterarte de tus OT.</small></span></div>`;
+  return `<button class="card pushc" type="button" id="pushon"><span class="fico">${bell}</span><span><b>Activar notificaciones</b><small>${role() === 'mec' ? 'Enterate al instante cuando te asignen una OT.' : role() === 'ges' ? 'Enterate al instante de equipos parados y OT para revisar.' : 'Enterate cuando se resuelvan tus avisos.'}</small></span></button>`;
+}
+
 /* ---------- control semanal ---------- */
 const camionetas = () => (S.data.equipos || []).filter(e => e.g === 'Camionetas');
 const esCamioneta = e => !!e && e.g === 'Camionetas';
@@ -382,6 +415,7 @@ inicio() {
   const mias = misCamionetas(), e = S.draft.eq && eqById(S.draft.eq);
   const ico = (p) => `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   return `<div class="h3">Hola, ${esc(me().n.split(' ')[0])}</div><p class="meta" style="margin:-6px 0 12px">¿Qué querés hacer?</p>
+${pushCard()}
 ${e && S.draft.qr ? `<div class="card"><div class="meta">Equipo leído por QR</div><div class="eq">${esc(e.n)}</div></div>` : ''}
 <button class="big" type="button" data-go="nuevo"><span class="bi a">${ico('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>')}</span><span><b>Aviso de falla</b><small>Algo no anda en un equipo: avisale a Mantenimiento</small></span></button>
 ${(() => { const n = ['rep', 'ver'].includes(role()) ? novedades(avisos()).length : 0; return n ? `<button class="card" type="button" data-tab="mios" style="background:#e8f1ec;border-color:#b9d3c3"><b>🔔 ${n} ${n > 1 ? 'novedades' : 'novedad'} en tus avisos</b><div class="meta">Tocá para ver cómo van</div></button>` : ''; })()}
@@ -632,7 +666,7 @@ function keep() {
   const ko = $('k-obs'); if (ko) S.ck.obs = ko.value;
   const g = S.gdraft; if (g && $('g-dec')) { g.dec = $('g-dec').value; if ($('g-mec')) g.mec = $('g-mec').value; if ($('g-prov')) g.prov = $('g-prov').value.trim(); g.obj = $('g-obj').value; }
 }
-function salir(m) { S.res = null; S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
+function salir(m) { pushLogout(); S.res = null; S.ses = null; S.pin = ''; S.sel = null; S.msg = m || ''; localStorage.removeItem('mp_ses'); draw(); }
 
 async function entrar() {
   const u = S.lu; if (!u) { S.msg = 'Elegí tu nombre.'; draw(); return; }
@@ -640,13 +674,14 @@ async function entrar() {
   try {
     const j = await api({a: 'login', u, p: S.pin});
     if (!j.ok) { S.msg = j.error || 'No se pudo ingresar.'; S.pin = ''; }
-    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
+    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; pushLogin(); if (S.pendAv) { abrirAviso(S.pendAv); S.pendAv = null; } if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
   } catch (e) { S.msg = 'Sin señal. La primera vez tenés que ingresar con conexión.'; S.pin = ''; }
   S.busy = false; draw();
 }
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset;
+  if (t.id === 'pushon') { try { await OSx.Notifications.requestPermission(); await OSx.User.PushSubscription.optIn(); } catch (x) {} pushLogin(); draw(); if (Notification.permission === 'granted') toast('Listo: vas a recibir notificaciones en este celular.'); return; }
   if ('eqg' in d) { S.eqg = d.eqg; const box = $('eqlist') || $('fqlist'); if (box) box.innerHTML = $('eqlist') ? eqList() : fichaList(); return; }
   if (S.res && (d.tab || d.go || 'ctlaviso' in d)) S.res = null;
   if (d.lu) { S.lu = d.lu; S.pin = ''; S.msg = ''; S.lq = ''; return draw(); }
@@ -819,13 +854,15 @@ setInterval(() => { if (!document.hidden) sync(); }, 60000);
 
 /* ---------- inicio ---------- */
 (async () => {
-  const qeq = new URLSearchParams(location.search).get('eq');
-  if (qeq) { history.replaceState(null, '', location.pathname); }
+  const qeq = new URLSearchParams(location.search).get('eq'), qav = new URLSearchParams(location.search).get('av');
+  if (qeq || qav) { history.replaceState(null, '', location.pathname); }
+  if (qav) { if (S.ses) abrirAviso(qav); else S.pendAv = qav; }
   S.cola = await colaAll().catch(() => []);
   if (qeq) { if (S.ses && eqById(qeq)) { S.draft.eq = eqById(qeq).id; S.draft.qr = true; S.ficha = eqById(qeq).id; S.tab = 'ficha'; } else S.pendEq = qeq; }
   draw();
   if (!S.ses) { await cargarUsuarios(); draw(); }
   else sync();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  pushInit();
 })();
 })();
