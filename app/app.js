@@ -821,6 +821,7 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('input', e => {
+  if (['f-txt', 'f-lec', 'k-km', 'k-obs', 'g-prov', 'g-obj'].includes(e.target.id)) keep(); // guardar al escribir: un refresco en segundo plano no borra el texto
   if (e.target.id === 'f-q') { S.q = e.target.value; $('eqlist').innerHTML = eqList(); }
   if (e.target.id === 'k-q') { S.kq = e.target.value; $('klist').innerHTML = ckList(); }
   if (e.target.id === 'l-q') { S.lq = e.target.value; $('l-list').innerHTML = listaUsuarios(); }
@@ -830,6 +831,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
 });
 document.addEventListener('change', async e => {
+  if (['g-mec', 'g-obj', 'f-lec', 'k-km'].includes(e.target.id)) keep();
   if (e.target.id === 'c-act' && S.cierre) { S.cierre.act = e.target.checked; return; }
   if (e.target.id === 'r-act' && S.revd) { S.revd.act = e.target.checked; return; }
   if (e.target.id === 'g-dec' && S.gdraft) { keep(); const sc = document.getElementById('view').scrollTop; draw(); document.getElementById('view').scrollTop = sc; return; }
