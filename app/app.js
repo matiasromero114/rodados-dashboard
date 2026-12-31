@@ -114,7 +114,7 @@ async function sync() {
     S.cola = await colaAll();
     const j = await api({a: 'datos', u: S.ses.u, p: S.ses.p});
     if (j.auth === false) { salir('Tu PIN cambió. Volvé a ingresar.'); return; }
-    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
+    if (j.ok) { S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], stats: j.stats || {}, hora: j.hora}; S.ses.user = j.user; sv('mp_data', S.data); sv('mp_ses', S.ses); }
     if (j.ok && S.selWait && (S.data.avisos || []).some(a => a.id === S.selWait)) { S.sel = S.selWait; S.selWait = null; draw(); }
   } catch (e) { } finally { syncing = false; S.cola = await colaAll().catch(() => S.cola); draw(true, true); }
 }
@@ -202,6 +202,10 @@ ${S.msg ? `<div class="err">${esc(S.msg)}</div>` : ''}
 }
 
 const pill = a => a.pend ? '<span class="pill pQ">Sin enviar</span>' : a.est === 'EN REVISIÓN' ? '<span class="pill pR">En revisión</span>' : a.est === 'CERRADA' ? '<span class="pill pS">Cerrada</span>' : a.est === 'DESCARTADO' ? '<span class="pill pS">Descartado</span>' : a.crit ? `<span class="pill p${a.crit}">${a.crit}</span>` : (a.parado ? '<span class="pill pP">Parado</span>' : '<span class="pill pS">Nuevo</span>');
+const plata = v => { const n = Math.round(+v || 0); return '$ ' + n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+const aNum = v => { const t = String(v == null ? '' : v).replace(/[^\d,]/g, '').replace(',', '.'); return t ? +t : 0; };
+const costoOT = a => (+a.crep || 0) + (+a.cmo || 0);
+const provsRep = () => [...new Set(avisos().map(x => x.prep).filter(Boolean))].sort();
 const fotosLinks = s => String(s || '').split('\n').filter(Boolean).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">Foto ${i + 1}</a>`).join(' · ');
 // Cada usuario ve la flota de su área (Industrial / Agrícola); Gestión y "Todas" ven todo.
 const misEquipos = () => { const ar = norm(me() && me().area); const l = S.data.equipos || []; return !ar || ar === 'todas' ? l : l.filter(e => norm(e.area) === ar); };
@@ -252,6 +256,53 @@ function cardAviso(a, extra = '') {
 
 
 
+/* ---------- gráficos del tablero ---------- */
+function graficos(L) {
+  // avisos por semana (8 semanas, lunes a domingo)
+  const lun = new Date(); lun.setHours(0, 0, 0, 0); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7));
+  const sem = Array.from({length: 8}, (_, i) => { const d0 = lun.getTime() - (7 - i) * 7 * 864e5; const l = L.filter(a => a.t >= d0 && a.t < d0 + 7 * 864e5 && a.est !== 'DESCARTADO'); return {d0, n: l.length, p: l.filter(a => a.parado).length}; });
+  const mx = Math.max(1, ...sem.map(x => x.n));
+  const barras = sem.map(x => `<div class="gcol" title="Semana del ${ddmm(x.d0)}: ${x.n} avisos, ${x.p} con equipo parado"><span class="gn">${x.n || ''}</span><div class="gbar" style="height:${Math.round(x.n / mx * 100)}%"><i style="height:${x.n ? Math.round(x.p / x.n * 100) : 0}%"></i></div><small>${ddmm(x.d0)}</small></div>`).join('');
+  // disponibilidad hoy
+  const eq = misEquipos(), c = {g: 0, a: 0, r: 0}; eq.forEach(e => c[eqEstado(e)[0]]++);
+  const tot = eq.length || 1, pd = Math.round((c.g + c.a) / tot * 100), pg = c.g / tot * 100, pa = (c.g + c.a) / tot * 100;
+  // costos del mes
+  const m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const cm = L.filter(a => costoOT(a) && (a.tAprob || a.tCierre || 0) >= m0.getTime()), totM = cm.reduce((s, a) => s + costoOT(a), 0);
+  const porEq = {}; cm.forEach(a => porEq[a.eq] = (porEq[a.eq] || 0) + costoOT(a));
+  const topC = Object.entries(porEq).sort((a, b) => b[1] - a[1]).slice(0, 4), mxc = topC[0] ? topC[0][1] : 1;
+  const mesTxt = MESES[m0.getMonth()].toLowerCase();
+  return `<div class="gwrap">
+<div class="card"><b>Avisos por semana</b><div class="meta" style="margin-top:2px"><span class="gleg b"></span>avisos <span class="gleg r"></span>con equipo parado</div><div class="gcols">${barras}</div></div>
+<div class="card"><b>Disponibilidad de la flota hoy</b><div class="gdon"><div class="dn" style="background:conic-gradient(#2e7d4f 0 ${pg}%,#e0a21b ${pg}% ${pa}%,#c2412d ${pa}% 100%)"><span><b>${pd}%</b><small>disponible</small></span></div>
+<div class="meta" style="line-height:1.9"><div><span class="gleg g"></span>Operativos <b>${c.g}</b></div><div><span class="gleg a"></span>Con alerta u OT abierta <b>${c.a}</b></div><div><span class="gleg r"></span>Parados o fuera de uso <b>${c.r}</b></div><div style="margin-top:2px">${eq.length} equipos en total</div></div></div></div>
+<div class="card"><b>Costo de mantenimiento · ${mesTxt}</b><div style="font-size:26px;font-weight:800;margin:4px 0 2px">${plata(totM)}</div><div class="meta">${cm.length} OT con costo cargado este mes</div>
+${topC.length ? `<div class="meta" style="margin:10px 0 4px;font-weight:600">Equipos que más costaron</div>` + topC.map(([n, v]) => `<div class="cbar"><span>${esc(n)}</span><i><b style="width:${Math.round(v / mxc * 100)}%"></b></i><em>${plata(v)}</em></div>`).join('') : '<p class="meta" style="margin-top:8px">Todavía no hay costos cargados este mes. Se suman al cerrar o aprobar cada OT.</p>'}</div>
+</div>`;
+}
+
+/* ---------- ficha: foto, resumen y línea de tiempo ---------- */
+function fotoFicha(e) {
+  const src = (S.fotoEq || {})[e.id] || e.foto, ges = role() === 'ges';
+  const cam = svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>');
+  const inner = src ? `<img src="${esc(src)}" alt="Foto de ${esc(e.n)}" loading="lazy">` : `<span class="fph0">${cam}${ges ? '<small>Agregar foto</small>' : ''}</span>`;
+  return ges ? `<label class="ffoto" title="${src ? 'Cambiar la foto' : 'Agregar una foto del equipo'}">${inner}<input type="file" accept="image/*" data-efoto="${esc(e.id)}" hidden>${src ? `<span class="fcam">${cam}</span>` : ''}</label>` : (src ? `<span class="ffoto">${inner}</span>` : '');
+}
+function resumenFicha(e) {
+  const st = (S.data.stats || {})[e.id];
+  if (!st || !['ges', 'ver'].includes(role())) return '';
+  return `<div class="fstats"><div><small>Avisos · 12 meses</small><b>${st.n}</b></div><div><small>Días parado</small><b>${st.dias}</b></div><div><small>Costo acumulado</small><b>${st.costo ? plata(st.costo) : '—'}</b></div></div>`;
+}
+function lineaTiempo(e, h, u2) {
+  const it = h.map(x => ({t: x.tc || x.t, c: x.parado && x.est !== 'CERRADA' ? 'r' : x.est === 'CERRADA' ? 'g' : x.est === 'DESCARTADO' ? 'x' : 'a', id: x.id,
+    tit: `${esc(x.ot || x.id)} · ${esc(x.falla)}${x.parado ? ' · parado' : ''}`,
+    sub: [x.trab ? esc(x.trab) : '', x.mec ? esc(x.mec) : '', x.horas ? String(x.horas).replace('.', ',') + ' h' : '', x.costo ? plata(x.costo) : '', EST_TXT[x.est] || x.est].filter(Boolean).join(' · ')}));
+  if (e.lecF) it.push({t: e.lecF, c: 'b', tit: 'Lectura ' + nf(e.lec) + ' ' + unidad(e), sub: 'Último registro de ' + (e.med === 'Km' ? 'kilometraje' : 'horómetro')});
+  if (u2) it.push({t: u2.t, c: 'b', tit: 'Control semanal', sub: esc(u2.por) + (u2.km ? ' · ' + nf(u2.km) + ' km' : '')});
+  it.sort((a, b) => (b.t || 0) - (a.t || 0));
+  return `<div class="tline">${it.map(x => `<${x.id ? `button type="button" data-hsel="${esc(x.id)}"` : 'div'} class="tl ${x.c}"><span class="tld">${x.t ? fmtD(x.t) : ''}</span><b>${x.tit}</b><small>${x.sub}</small></${x.id ? 'button' : 'div'}>`).join('')}</div>`;
+}
+
 /* ---------- historial de avisos ---------- */
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const ddmm = t => { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -277,8 +328,8 @@ function histList(L) {
 }
 function histCSV(L) {
   const l = histFiltrados(L), q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const rows = [['Aviso', 'Fecha', 'Equipo', 'Tipo de falla', 'Parado', 'Descripción', 'Cargó', 'Estado', 'OT', 'Decisión', 'Responsable', 'Criticidad']]
-    .concat(l.map(a => [a.id, new Date(a.t).toLocaleString('es-AR', {hour12: false}), a.eq, a.falla, a.parado ? 'Sí' : 'No', a.txt, a.por, EST_TXT[a.est] || a.est, a.ot, a.dec, a.mec, a.crit]));
+  const rows = [['Aviso', 'Fecha', 'Equipo', 'Tipo de falla', 'Parado', 'Descripción', 'Cargó', 'Estado', 'OT', 'Decisión', 'Responsable', 'Criticidad', 'Costo repuestos', 'Mano de obra externa', 'Proveedor repuestos', 'Costo total']]
+    .concat(l.map(a => [a.id, new Date(a.t).toLocaleString('es-AR', {hour12: false}), a.eq, a.falla, a.parado ? 'Sí' : 'No', a.txt, a.por, EST_TXT[a.est] || a.est, a.ot, a.dec, a.mec, a.crit, a.crep || '', a.cmo || '', a.prep || '', costoOT(a) || '']));
   const blob = new Blob(['\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'});
   const u = URL.createObjectURL(blob), el = document.createElement('a'); el.href = u; el.download = 'Historial_avisos_' + isoDay(new Date()) + '.csv'; document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
 }
@@ -393,13 +444,16 @@ function initFirma() {
 }
 /* ---------- revisión (Gestión) ---------- */
 function revision(a) {
-  const R = S.revd && S.revd.id === a.id ? S.revd : (S.revd = {id: a.id, act: true, motivo: ''});
+  const R = S.revd && S.revd.id === a.id ? S.revd : (S.revd = {id: a.id, act: true, motivo: '', crep: a.crep || '', cmo: a.cmo || '', prep: a.prep || ''});
   return `<button class="back" type="button" data-back>← Bandeja</button>
 <div class="doc"><div class="hd"><b>${esc(a.ot)} · para revisar</b><img src="logo.png" alt="Grupo MP"></div>
 <dl><dt>Equipo</dt><dd>${esc(a.eq)}</dd><dt>Falla</dt><dd>${esc(a.falla)}${a.parado ? ' · equipo parado' : ''}\n${esc(a.txt)}</dd>
 <dt>Trabajo</dt><dd>${esc(a.trab)}</dd><dt>Tiempo</dt><dd>${esc(a.horas || '—')} h × ${esc(a.pers || 1)} = ${nf((+a.horas || 0) * (+a.pers || 1))} horas-hombre</dd>
 <dt>Repuestos</dt><dd>${esc(a.rep || '—')}</dd><dt>Lectura</dt><dd>${esc(a.hor || '—')}</dd><dt>Estado final</dt><dd><b>${esc(a.estFin)}</b></dd>
 <dt>Terminó</dt><dd>${esc(a.cerro)} · ${fmt(a.tCierre)}</dd>${a.fotosC ? `<dt>Fotos</dt><dd>${fotosLinks(a.fotosC)}</dd>` : ''}${a.firma ? `<dt>Firma</dt><dd><a href="${esc(String(a.firma).split('\n')[0])}" target="_blank" rel="noopener">Ver firma</a></dd>` : ''}</dl></div>
+<div class="costbox"><div class="two"><div><label for="r-crep">Costo de repuestos ($)</label><input id="r-crep" data-r="crep" inputmode="numeric" placeholder="0" value="${esc(R.crep)}"></div><div><label for="r-cmo">Mano de obra externa ($)</label><input id="r-cmo" data-r="cmo" inputmode="numeric" placeholder="0" value="${esc(R.cmo)}"></div></div>
+<label for="r-prep">Proveedor de los repuestos</label><input id="r-prep" data-r="prep" list="r-preps" value="${esc(R.prep)}"><datalist id="r-preps">${provsRep().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+<div class="costtot"><span>Total de la OT</span><b id="r-tot">${plata(aNum(R.crep) + aNum(R.cmo))}</b></div></div>
 <label style="display:flex;gap:10px;align-items:center;font-weight:500;margin-top:14px"><input type="checkbox" id="r-act" style="width:22px;min-height:22px;height:22px" ${R.act ? 'checked' : ''}> Actualizar el estado del equipo en la planilla</label>
 <button class="go" type="button" id="aprob">Aprobar y cerrar OT</button>
 <label for="r-mot">¿Hay que corregir algo?</label><textarea id="r-mot" placeholder="Ej.: falta la foto del trabajo terminado">${esc(R.motivo)}</textarea>
@@ -543,6 +597,7 @@ bandeja(L) {
     (l.length ? l.map(a => S.filter === 'OT ABIERTA' || S.filter === 'EN REVISIÓN' ? otCard(a, true) : cardAviso(a, a.mec ? `<div class="meta">→ ${esc(a.mec)} · ${esc(a.dec)}</div>` : '')).join('') : vacio('<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', '¡Todo al día!', 'No hay nada en esta lista.'));
 },
 tablero(L) {
+  const TODO = L; L = L.filter(a => (a.t || 0) >= Date.now() - 60 * 864e5 || ['NUEVO', 'OT ABIERTA', 'EN REVISIÓN'].includes(a.est));
   const ab = L.filter(a => a.est === 'NUEVO' || a.est === 'OT ABIERTA');
   const conOt = L.filter(a => a.tOt && a.t), cerr = L.filter(a => a.est === 'CERRADA' && a.tCierre && a.tOt);
   const prom = (l, f) => l.length ? l.reduce((s, a) => s + f(a), 0) / l.length : null;
@@ -556,6 +611,7 @@ tablero(L) {
   return `<div class="h3">Tablero · últimos 60 días</div>
 <div class="two"><div class="kpi"><b>${ab.length}</b><span>abiertos · ${ab.filter(a => a.parado).length} con equipo parado</span></div><div class="kpi"><b>${venc}</b><span>OT vencidas (pasó la fecha objetivo)</span></div>
 <div class="kpi"><b>${n1(hOt)} h</b><span>de aviso a OT (promedio)</span></div><div class="kpi"><b>${n1(dCi)} d</b><span>de OT a cierre (promedio)</span></div></div>
+${graficos(TODO)}
 <div class="card" style="margin-top:10px"><b>Abiertos por criticidad</b>${['A', 'B', 'C'].map(c => `<div class="k meta" style="margin-top:8px"><span>${CRIT[c]}</span><span class="pill p${c}">${ab.filter(a => a.crit === c).length}</span></div>`).join('')}<div class="k meta" style="margin-top:8px"><span>Sin clasificar</span><span class="pill pS">${ab.filter(a => !a.crit).length}</span></div></div>
 <div class="card"><b>OT abiertas por responsable</b>${Object.keys(mec).length ? Object.entries(mec).map(([m, n]) => `<div class="k meta" style="margin-top:8px"><span>${esc(m || 'Sin asignar')}</span><b>${n}</b></div>`).join('') : '<div class="meta" style="margin-top:6px">Ninguna.</div>'}<div class="meta" style="margin-top:10px">Horas-hombre en OT cerradas: <b>${n1(hs)} h</b></div></div>
 <div class="card"><b>Equipos con más avisos</b>${top.length ? top.map(([e, n]) => `<div class="meta" style="margin-top:8px">${esc(e)} · ${n}</div><div class="bar"><i style="width:${n / mx * 100}%;background:var(--a)"></i></div>`).join('') : '<div class="meta" style="margin-top:6px">Todavía no hay avisos.</div>'}</div>
@@ -591,16 +647,17 @@ ficha() {
   const h = (S.data.hist || {})[e.id] || [], abierta = h.find(x => x.est === 'OT ABIERTA' || x.est === 'NUEVO' || x.est === 'EN REVISIÓN');
   const u2 = ultCtl(e);
   return `<button class="back" type="button" data-tab="inicio">← Inicio</button>
-<div class="card"><div class="k"><div><div class="eq" style="font-size:19px">${esc(e.n)}</div><div class="meta">${esc(e.g)}${e.loc ? ' · ' + esc(e.loc) : ''}</div></div>${estPill(e.est)}</div>
+<div class="card"><div class="fhero">${fotoFicha(e)}<div style="flex:1;min-width:0"><div class="k"><div><div class="eq" style="font-size:19px">${esc(e.n)}</div><div class="meta">${esc(e.g)}${e.loc ? ' · ' + esc(e.loc) : ''}</div></div>${estPill(e.est)}</div></div></div>
 <div class="two" style="margin-top:10px"><div class="kpi" style="background:var(--bg)"><span>${e.med === 'Km' ? 'Kilometraje' : 'Horómetro'}</span><b style="font-size:20px">${e.lec ? nf(e.lec) + ' ' + u : '—'}</b><span>${e.lecF ? fmtD(e.lecF) : ''}</span></div>
 <div class="kpi" style="background:var(--bg)"><span>Próximo service</span><div style="font-size:16px;margin-top:4px">${pr}</div><span>${e.prox ? 'a los ' + nf(e.prox) + ' ' + u : ''}</span></div></div>
 ${esCamioneta(e) ? `<div class="meta" style="margin-top:8px">Control semanal: ${u2 ? fmtD(u2.t) + ' · ' + esc(u2.por) : 'sin controles'} ${estadoCtl(e)}</div>` : ''}</div>
 <div class="two"><button class="big sm" type="button" data-fav="${esc(e.id)}"><span class="bi a">${ICO.alerta}</span><span><b>Aviso</b></span></button>
 ${esCamioneta(e) ? `<button class="big sm" type="button" data-ckgo="${esc(e.id)}"><span class="bi g">${ICO.check}</span><span><b>Control</b></span></button>` : `<button class="big sm" type="button" data-lecopen><span class="bi g">${ICO.gauge}</span><span><b>Lectura</b></span></button>`}</div>
 <div class="card" id="lecbox" ${S.lecOpen || esCamioneta(e) ? '' : 'hidden'}><label for="l-val" style="margin-top:0">${lecLabel(e)}</label><div style="display:flex;gap:8px"><input id="l-val" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero"><button class="net" type="button" id="lsend" style="min-height:46px;padding:0 16px">Guardar</button></div></div>
-<div class="meta" style="margin:14px 0 6px;font-weight:600">Últimos trabajos</div>
+${resumenFicha(e)}
+<div class="meta" style="margin:14px 0 6px;font-weight:600">Historial del equipo</div>
 ${abierta ? `<div class="note" style="margin-bottom:6px">Tiene un trabajo abierto: <b>${esc(abierta.ot || abierta.id)}</b></div>` : ''}
-${h.length ? h.map(x => `<div class="card" style="padding:10px 12px"><div class="k"><span class="id">${esc(x.ot || x.id)} · ${esc(x.falla)}</span>${pill(x)}</div><div class="meta">${esc(x.trab)}</div><div class="meta">${fmtD(x.tc || x.t)}${x.mec ? ' · ' + esc(x.mec) : ''}</div></div>`).join('') : '<p class="meta">Todavía no hay trabajos cargados desde la app.</p>'}`;
+${h.length || e.lecF || u2 ? lineaTiempo(e, h, u2) : '<p class="meta">Todavía no hay trabajos cargados desde la app.</p>'}`;
 }
 
 };
@@ -624,7 +681,7 @@ ${cev ? `<div class="note" style="margin-top:10px">La OT queda a cargo del <b>Ta
 }
 
 function cerrar(a, back) {
-  const c = S.cierre.id === a.id ? S.cierre : (S.cierre = {id: a.id, fotos: [], act: true, trab: '', horas: '', pers: '1', rep: '', hor: '', est: 'Operativo', firma: ''});
+  const c = S.cierre.id === a.id ? S.cierre : (S.cierre = {id: a.id, fotos: [], act: true, trab: '', horas: '', pers: '1', rep: '', hor: '', est: 'Operativo', firma: '', crep: '', cmo: '', prep: ''});
   const ges = role() === 'ges';
   return `<button class="back" type="button" data-back>← ${back}</button>
 <div class="card oc c${a.crit || 'X'}"><div class="k"><span class="id">${esc(a.ot)} · ${esc(a.id)}</span>${pill(a)}</div><div class="eq">${esc(a.eq)}</div><div class="meta">${esc(a.falla)} · avisó ${esc(a.por)} el ${fmt(a.t)}</div><p style="margin:6px 0 0;white-space:pre-wrap">${esc(a.txt)}</p>${a.fotos ? `<div class="meta" style="margin-top:6px">${fotosLinks(a.fotos)}</div>` : ''}<div style="margin-top:6px">${vence(a)}</div>
@@ -634,6 +691,9 @@ ${cronometro(a)}
 <label for="c-trab">Trabajo realizado</label><textarea id="c-trab" data-c="trab" placeholder="Qué se hizo">${esc(c.trab)}</textarea>
 <div class="two"><div><label for="c-h">Horas de trabajo</label><input id="c-h" data-c="horas" type="number" inputmode="decimal" step="0.25" min="0" value="${esc(c.horas)}"></div><div><label for="c-p">Personas</label><input id="c-p" data-c="pers" type="number" inputmode="numeric" min="1" value="${esc(c.pers)}"></div></div>
 <label for="c-rep">Repuestos y N° de pedido</label><input id="c-rep" data-c="rep" placeholder="Ej.: lámpara 24V · PC 8593" value="${esc(c.rep)}">
+<div class="costbox"><div class="two"><div><label for="c-crep">Costo de repuestos ($)</label><input id="c-crep" data-c="crep" inputmode="numeric" placeholder="0" value="${esc(c.crep)}"></div><div><label for="c-cmo">Mano de obra externa ($)</label><input id="c-cmo" data-c="cmo" inputmode="numeric" placeholder="0" value="${esc(c.cmo)}"></div></div>
+<label for="c-prep">Proveedor de los repuestos</label><input id="c-prep" data-c="prep" list="c-preps" placeholder="Ej.: El Emporio · Dim Toledo SRL" value="${esc(c.prep)}"><datalist id="c-preps">${provsRep().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+<div class="costtot"><span>Total de la OT</span><b id="c-tot">${plata(aNum(c.crep) + aNum(c.cmo))}</b></div><p class="note" style="margin:4px 0 0">Opcional. Si no sabés el costo, dejalo vacío y lo completa Mantenimiento.</p></div>
 <label for="c-hor">${lecLabel(eqById(a.eqId))}</label><input id="c-hor" data-c="hor" type="number" inputmode="decimal" min="0" step="0.1" placeholder="Lectura del tablero" value="${esc(c.hor)}">${lecHint(eqById(a.eqId))}
 <label>Fotos del trabajo (hasta 3)</label>
 <div class="photos">${c.fotos.map((u, i) => `<div class="ph"><img alt="Foto ${i + 1}" src="${u}"><button type="button" data-delc="${i}" aria-label="Quitar foto">✕</button></div>`).join('')}${c.fotos.length < 3 ? '<label class="addph" style="margin:0">+ Foto<input type="file" accept="image/*" data-foto="cierre" hidden></label>' : ''}</div>
@@ -656,7 +716,7 @@ ${a.fotos ? `<dt>Fotos aviso</dt><dd>${fotosLinks(a.fotos)}</dd>` : ''}
 <dt>Estado</dt><dd>${esc(EST_TXT[a.est] || a.est)}${a.pend ? ' (sin enviar)' : ''}</dd>
 ${a.crit ? `<dt>Criticidad</dt><dd>${CRIT[a.crit] || esc(a.crit)}</dd>` : ''}${a.dec ? `<dt>Decisión</dt><dd>${esc(a.dec)}${a.ges ? ' · ' + esc(a.ges) + ' · ' + fmt(a.tOt) : ''}</dd>` : ''}
 ${a.mec ? `<dt>${/^(Proveedor: |Taller Cevil)/.test(a.mec) ? 'Responsable' : 'Mecánico'}</dt><dd>${esc(a.mec)}${a.obj ? ' · para el ' + fmtD(a.obj) : ''}</dd>` : ''}
-${trab ? `<dt>Trabajo</dt><dd>${esc(a.trab)}</dd><dt>Tiempo</dt><dd>${esc(a.horas || '—')} h · ${esc(a.pers || 1)} persona${+a.pers > 1 ? 's' : ''}</dd><dt>Repuestos</dt><dd>${esc(a.rep || '—')}</dd><dt>Horómetro / km</dt><dd>${esc(a.hor || '—')}</dd><dt>Estado final</dt><dd>${esc(a.estFin)}</dd><dt>Terminó</dt><dd>${esc(a.cerro)} · ${fmt(a.tCierre)}</dd>${a.aprobo ? `<dt>Aprobó</dt><dd>${esc(a.aprobo)} · ${fmt(a.tAprob)}</dd>` : ''}${a.fotosC ? `<dt>Fotos trabajo</dt><dd>${fotosLinks(a.fotosC)}</dd>` : ''}` : ''}</dl></div>
+${trab ? `<dt>Trabajo</dt><dd>${esc(a.trab)}</dd><dt>Tiempo</dt><dd>${esc(a.horas || '—')} h · ${esc(a.pers || 1)} persona${+a.pers > 1 ? 's' : ''}</dd><dt>Repuestos</dt><dd>${esc(a.rep || '—')}</dd>${costoOT(a) ? `<dt>Costo</dt><dd>${a.crep ? 'Repuestos ' + plata(a.crep) + (a.prep ? ' (' + esc(a.prep) + ')' : '') : ''}${a.crep && a.cmo ? ' · ' : ''}${a.cmo ? 'Mano de obra ' + plata(a.cmo) : ''} · <b>${plata(costoOT(a))}</b></dd>` : ''}<dt>Horómetro / km</dt><dd>${esc(a.hor || '—')}</dd><dt>Estado final</dt><dd>${esc(a.estFin)}</dd><dt>Terminó</dt><dd>${esc(a.cerro)} · ${fmt(a.tCierre)}</dd>${a.aprobo ? `<dt>Aprobó</dt><dd>${esc(a.aprobo)} · ${fmt(a.tAprob)}</dd>` : ''}${a.fotosC ? `<dt>Fotos trabajo</dt><dd>${fotosLinks(a.fotosC)}</dd>` : ''}` : ''}</dl></div>
 ${cerrada && a.pdf ? `<a class="go noprint" style="display:block;text-align:center;text-decoration:none" href="${esc(a.pdf)}" target="_blank" rel="noopener">Ver PDF de la OT</a>` : ''}
 ${cerrada ? '<button class="ghost noprint" type="button" id="print">Imprimir esta pantalla</button>' : ''}
 ${role() === 'ges' && a.est === 'OT ABIERTA' && !a.pend ? '<button class="go noprint" type="button" id="gclose">Cerrar esta OT (proveedor externo u otro)</button>' : ''}`;
@@ -720,7 +780,7 @@ async function entrar() {
   try {
     const j = await api({a: 'login', u, p: S.pin});
     if (!j.ok) { S.msg = j.error || 'No se pudo ingresar.'; S.pin = ''; }
-    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; pushLogin(); if (S.pendAv) { abrirAviso(S.pendAv); S.pendAv = null; } if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
+    else { S.ses = {u, p: S.pin, user: j.user}; S.data = {equipos: j.equipos, mecanicos: j.mecanicos, avisos: j.avisos, ctl: j.ctl || {}, hist: j.hist || {}, acts: j.acts || [], stats: j.stats || {}, hora: j.hora}; sv('mp_ses', S.ses); sv('mp_data', S.data); sv('mp_lastuser', u); S.lu = u; S.pin = ''; S.tab = ''; pushLogin(); if (S.pendAv) { abrirAviso(S.pendAv); S.pendAv = null; } if (S.pendEq) { const pe = eqById(S.pendEq); if (pe) { S.draft.eq = pe.id; S.draft.qr = true; S.ficha = pe.id; S.tab = 'ficha'; } S.pendEq = null; } }
   } catch (e) { S.msg = 'Sin señal. La primera vez tenés que ingresar con conexión.'; S.pin = ''; }
   S.busy = false; draw();
 }
@@ -790,7 +850,7 @@ document.addEventListener('click', async e => {
   if (t.id === 'sigclr') { S.cierre.firma = ''; return draw(true); }
   if (t.id === 'aprob') {
     const a = avisos().find(x => x.id === S.sel); if (!a) return;
-    await encolar('aprobar', {id: a.id, actHoja: !!($('r-act') && $('r-act').checked)});
+    const R = S.revd || {}; await encolar('aprobar', {id: a.id, actHoja: !!($('r-act') && $('r-act').checked), crep: aNum(R.crep), cmo: aNum(R.cmo), prep: String(R.prep || '').trim()});
     S.sel = null; S.revd = null; toast(a.ot + ' aprobada y cerrada.'); return draw();
   }
   if (t.id === 'devol') {
@@ -829,6 +889,7 @@ document.addEventListener('click', async e => {
   if (d.delf) { keep(); S.draft.fotos.splice(+d.delf, 1); return draw(true); }
   if (d.delc) { S.cierre.fotos.splice(+d.delc, 1); return draw(true); }
   if (d.f) { S.filter = d.f; return draw(); }
+  if (d.hsel) { if (!(avisos() || []).some(a => a.id === d.hsel)) return toast('Ese aviso es de otra persona: lo ve Mantenimiento.'); if (['ges', 'ver'].includes(role())) { S.tab = 'hist'; S.sel = d.hsel; S.res = null; } else abrirAviso(d.hsel); return draw(); }
   if (d.hper) { S.hper = d.hper; return draw(true); }
   if (d.hest) { S.hest = d.hest; return draw(true); }
   if (t.id === 'hcsv') { histCSV(avisos()); return; }
@@ -864,7 +925,7 @@ document.addEventListener('click', async e => {
     if (!(+c.horas > 0)) return toast('Poné las horas de trabajo o usá el cronómetro.');
     const tm = S.timers[c.id]; if (tm && tm.start) return toast('Pará el cronómetro con "Terminé" antes de cerrar.');
     if (role() !== 'ges' && !c.firma) return toast('Firmá en el recuadro antes de terminar.');
-    await encolar('cerrar', {id: c.id, trab: c.trab.trim(), horas: c.horas, pers: c.pers, rep: c.rep, hor: c.hor, est: c.est, actHoja: !!($('c-act') ? $('c-act').checked : c.act), fotos: c.fotos, firma: c.firma, t: Date.now()});
+    await encolar('cerrar', {id: c.id, trab: c.trab.trim(), horas: c.horas, pers: c.pers, rep: c.rep, hor: c.hor, est: c.est, crep: aNum(c.crep), cmo: aNum(c.cmo), prep: (c.prep || '').trim(), actHoja: !!($('c-act') ? $('c-act').checked : c.act), fotos: c.fotos, firma: c.firma, t: Date.now()});
     delete S.timers[c.id]; saveTimers();
     S.cierre = {fotos: []}; S.sel = null; S.cerrando = false; toast(role() === 'ges' ? 'OT cerrada.' : 'Trabajo terminado: queda en revisión de Mantenimiento.'); return draw();
   }
@@ -879,11 +940,18 @@ document.addEventListener('input', e => {
   if (e.target.id === 'r-mot' && S.revd) S.revd.motivo = e.target.value;
   if (e.target.dataset && e.target.dataset.tf && S.tform) S.tform[e.target.dataset.tf] = e.target.value;
   if (e.target.dataset.c && S.cierre) S.cierre[e.target.dataset.c] = e.target.value;
+  if ((e.target.id === 'c-crep' || e.target.id === 'c-cmo') && $('c-tot')) $('c-tot').textContent = plata(aNum(S.cierre.crep) + aNum(S.cierre.cmo));
+  if (e.target.dataset.r && S.revd) { S.revd[e.target.dataset.r] = e.target.value; if ($('r-tot')) $('r-tot').textContent = plata(aNum(S.revd.crep) + aNum(S.revd.cmo)); }
 });
 document.addEventListener('change', async e => {
   if (['g-mec', 'g-obj', 'f-lec', 'k-km'].includes(e.target.id)) keep();
   if (e.target.id === 'c-act' && S.cierre) { S.cierre.act = e.target.checked; return; }
   if (e.target.id === 'r-act' && S.revd) { S.revd.act = e.target.checked; return; }
+  if (e.target.dataset && e.target.dataset.efoto && e.target.files[0]) {
+    const id = e.target.dataset.efoto;
+    try { const u = await achicar(e.target.files[0]); (S.fotoEq = S.fotoEq || {})[id] = u; await encolar('fotoEquipo', {eqId: id, foto: u}); toast('Foto guardada. Queda en la ficha del equipo.'); } catch (x) { toast('No pude leer esa foto.'); }
+    return draw(true);
+  }
   if (e.target.id === 'g-dec' && S.gdraft) { keep(); const sc = document.getElementById('view').scrollTop; draw(); document.getElementById('view').scrollTop = sc; return; }
   const f = e.target.dataset && e.target.dataset.foto; if (!f || !e.target.files[0]) return;
   keep();
